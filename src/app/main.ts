@@ -8,7 +8,11 @@ import { Menu } from './menu';
 declare global {
   interface Window {
     /** Test hook. Only present in dev and e2e builds. */
-    __game?: { state(): Record<string, unknown>; locale(): string };
+    __game?: {
+      state(): Record<string, unknown>;
+      locale(): string;
+      project(x: number, z: number): { x: number; y: number };
+    };
   }
 }
 
@@ -58,10 +62,15 @@ function syncRoomFromHash(): void {
 }
 
 window.addEventListener('hashchange', syncRoomFromHash);
+game.onNotice = (keys) => menu.setNotice(keys);
 bindKeyboard(game.actions, () => menu.isOpen);
 syncRoomFromHash();
 game.start();
 
 if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
-  window.__game = { state: () => game.debugState(), locale: () => i18n.locale };
+  window.__game = {
+    state: () => game.debugState(),
+    locale: () => i18n.locale,
+    project: (x, z) => game.project(x, z),
+  };
 }

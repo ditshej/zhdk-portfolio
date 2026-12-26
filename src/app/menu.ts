@@ -1,5 +1,5 @@
 import type { RoomRegistry } from '../core/registry';
-import { LOCALES, type I18n, type Locale } from '../i18n';
+import { LOCALES, type I18n, type Locale, type TranslationKey } from '../i18n';
 
 export interface MenuOptions {
   root: HTMLElement;
@@ -18,6 +18,8 @@ export class Menu {
   private readonly panel = document.createElement('div');
   private readonly title = document.createElement('p');
   private readonly hint = document.createElement('p');
+  private readonly doorHint = document.createElement('p');
+  private noticeKeys: readonly TranslationKey[] | null = null;
   private readonly notice = document.createElement('p');
 
   constructor(private readonly o: MenuOptions) {
@@ -35,6 +37,10 @@ export class Menu {
     bar.append(this.toggle, this.title);
 
     this.hint.className = 'hint';
+    this.doorHint.className = 'door-hint';
+    this.doorHint.setAttribute('role', 'status');
+    this.doorHint.dataset['testid'] = 'door-hint';
+    this.doorHint.hidden = true;
     this.notice.className = 'notice';
     this.notice.setAttribute('role', 'status');
     this.notice.dataset['testid'] = 'no-webgl-notice';
@@ -55,7 +61,7 @@ export class Menu {
         this.trapTab(e);
       }
     });
-    o.root.append(bar, this.hint, this.notice, this.panel);
+    o.root.append(bar, this.hint, this.doorHint, this.notice, this.panel);
     o.i18n.subscribe(() => this.render());
     this.render();
   }
@@ -97,6 +103,20 @@ export class Menu {
     }
   }
 
+  /** Shows a short notice from the active room (e.g. at a door), or hides it. */
+  setNotice(keys: readonly TranslationKey[] | null): void {
+    this.noticeKeys = keys;
+    this.renderNotice();
+  }
+
+  private renderNotice(): void {
+    const keys = this.noticeKeys;
+    this.doorHint.textContent = keys
+      ? keys.map((k) => this.o.i18n.t(k)).join(' – ')
+      : '';
+    this.doorHint.hidden = !keys;
+  }
+
   /** Re-renders all texts and the room list (language or active room changed). */
   render(): void {
     const { i18n, registry, getActiveRoomId } = this.o;
@@ -106,6 +126,7 @@ export class Menu {
     this.toggle.textContent = t('menu.open');
     this.hint.textContent = t('hud.hint');
     this.notice.textContent = t('notice.noWebgl');
+    this.renderNotice();
     const room = active
       ? registry.list().find((m) => m.id === active)
       : undefined;

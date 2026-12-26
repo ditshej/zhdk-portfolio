@@ -7,7 +7,8 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { ActionTracker } from '../core/actions';
+import { ActionTracker, type Point } from '../core/actions';
+import type { TranslationKey } from '../i18n';
 import type { RoomRegistry } from '../core/registry';
 import type { Room, RoomModule } from '../core/room';
 
@@ -25,6 +26,10 @@ export class Game {
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
   private room: Room | null = null;
   private roomModule: RoomModule | null = null;
+  /** Set by the entry: shows or hides the room notice. */
+  onNotice: (keys: readonly TranslationKey[] | null) => void = () => {};
+  private focus = new Vector3();
+  private focusGoal = new Vector3();
   private last = 0;
   private frame = 0;
 
@@ -39,8 +44,7 @@ export class Game {
       container.appendChild(this.canvas);
     }
 
-    this.camera.position.set(10, 10, 10);
-    this.camera.lookAt(0, 0, 0);
+    this.placeCamera();
 
     window.addEventListener('resize', this.resize);
     this.canvas?.addEventListener('pointerdown', this.onPointerDown);
@@ -56,12 +60,20 @@ export class Game {
     const next = this.registry.resolve(id);
     if (this.roomModule?.id === next.id) return next;
     this.room?.unmount();
+    this.onNotice(null);
     this.actions.setTarget(null);
+    this.focus.set(0, 0, 0);
+    this.focusGoal.set(0, 0, 0);
     this.room = next.create();
     this.roomModule = next;
     this.room.mount({
       scene: this.scene,
       clearTarget: () => this.actions.clearTarget(),
+      setCameraFocus: (p: Point, snap = false) => {
+        this.focusGoal.set(p.x, 0, p.z);
+        if (snap) this.focus.copy(this.focusGoal);
+      },
+      setNotice: (keys) => this.onNotice(keys),
     });
     return next;
   }
@@ -76,6 +88,9 @@ export class Game {
       const dt = Math.min((now - this.last) / 1000, 0.1);
       this.last = now;
       this.room?.update(dt, this.actions.poll());
+      // Follow the focus smoothly (frame-rate independent).
+      this.focus.lerp(this.focusGoal, 1 - Math.exp(-8 * dt));
+      this.placeCamera();
       this.renderer?.render(this.scene, this.camera);
       this.frame = requestAnimationFrame(loop);
     };
@@ -88,6 +103,24 @@ export class Game {
     this.canvas?.removeEventListener('pointerdown', this.onPointerDown);
     this.room?.unmount();
     this.renderer?.dispose();
+  }
+
+  /** Screen position of a floor point in client pixels (for tests). */
+  project(x: number, z: number): { x: number; y: number } {
+    const v = new Vector3(x, 0, z).project(this.camera);
+    const rect = this.canvas?.getBoundingClientRect();
+    const left = rect?.left ?? 0;
+    const top = rect?.top ?? 0;
+    const w = rect?.width ?? window.innerWidth;
+    const h = rect?.height ?? window.innerHeight;
+    return { x: left + ((v.x + 1) / 2) * w, y: top + ((1 - v.y) / 2) * h };
+  }
+
+  private placeCamera(): void {
+    const f = this.focus;
+    this.camera.position.set(f.x + 10, 10, f.z + 10);
+    this.camera.lookAt(f);
+    this.camera.updateMatrixWorld();
   }
 
   private readonly resize = (): void => {

@@ -1,8 +1,14 @@
 import { RoomRegistry } from '../core/registry';
 import { testA } from './test-a';
 import { testB } from './test-b';
+import { vorraum } from './vorraum';
 
 /** New rooms are added here, one line each. The first one is the start room. */
 export function createRoomRegistry(): RoomRegistry {
-  return new RoomRegistry().register(testA).register(testB);
+  const registry = new RoomRegistry().register(vorraum);
+  // Test rooms exist only in dev and the e2e build, never for visitors.
+  if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+    registry.register(testA).register(testB);
+  }
+  return registry;
 }
