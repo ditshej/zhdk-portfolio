@@ -12,6 +12,10 @@ Portfolio website for the ZHdK application (Bachelor Game Design). Domain: zhdk-
   - `python3 -m py_compile .claude/hooks/base/pre-bash.py`
 - The object format is SHA-256. CI checks out with `ditshej/rig-ci/checkout@v1`, not `actions/checkout`.
 
+## Look
+
+- The look (palette 3g, UI, room blocks, glasses) is documented in `docs/element-library.md`. Follow it when building. No game code exists yet.
+
 ## Privacy and test data
 
 - The repository is public. Never commit real personal data (names, addresses, grades, application documents) or secrets.

@@ -16,4 +16,6 @@ git config core.hooksPath .githooks/base
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 Nothing is committed directly to `main`; work goes through pull requests.
 
+Look and building blocks: [`docs/element-library.md`](docs/element-library.md) (documentation only, no game code yet).
+
 See `docs/plan.md` for the plan and `CLAUDE.md` for project knowledge.
