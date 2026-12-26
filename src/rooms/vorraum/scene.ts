@@ -3,6 +3,7 @@ import {
   CircleGeometry,
   CylinderGeometry,
   DirectionalLight,
+  DoubleSide,
   AmbientLight,
   Group,
   InstancedMesh,
@@ -201,6 +202,8 @@ export function buildGarden(layout: GardenLayout, seed: number): Group {
       transparent: true,
       opacity: 0.4,
       depthWrite: false,
+      // The gate faces inward, away from the iso camera; render both sides.
+      side: DoubleSide,
     }),
   );
   glass.position.y = 1.1;
