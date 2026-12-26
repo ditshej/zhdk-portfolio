@@ -23,16 +23,28 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
       - name: Formatter
+        if: success() || failure()
         run: npx --yes prettier@3.10.3 --check .
       - name: Static analysis
         if: success() || failure()
         run: |
           shellcheck -S warning .githooks/base/* .claude/hooks/base/post-edit.sh
           python3 -m py_compile .claude/hooks/base/pre-bash.py
-      - name: Tests and dependency audit
+          npm run lint
+          npm run typecheck
+      - name: Tests with coverage
         if: success() || failure()
-        run: echo "No stack yet; tests and dependency audit come with the stack."
+        run: npm test
+      - name: Build
+        if: success() || failure()
+        run: npm run build
+      - name: Dependency audit
+        if: success() || failure()
+        run: npm run audit
   security:
     uses: ditshej/rig-ci/.github/workflows/security.yml@v1
   gitleaks:
