@@ -1,0 +1,39 @@
+#!/bin/sh
+# Preview of the current checkout for the user (rig-enforcement, section "Preview").
+#   bin/preview            install, build, serve dist/ on 0.0.0.0:8132
+#   bin/preview --refresh  install and build only; a running server shows the new build
+# Static site: no database, no mails, so no Mailpit (its port 8133 stays reserved).
+set -eu
+
+PORT=8132
+cd "$(dirname "$0")/.."
+
+refresh=0
+case "${1:-}" in
+  '') ;;
+  --refresh) refresh=1 ;;
+  *)
+    echo "usage: bin/preview [--refresh]" >&2
+    exit 2
+    ;;
+esac
+
+# Install only when the lock file changed. npm ci deletes node_modules, which
+# would pull the modules away from a running server on --refresh.
+stamp=node_modules/.preview-lock-sha256
+lock_hash=$(sha256sum package-lock.json | cut -d' ' -f1)
+if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$lock_hash" ]; then
+  npm ci --no-audit --no-fund
+  printf '%s\n' "$lock_hash" > "$stamp"
+fi
+
+npm run build
+
+url=${PREVIEW_URL:-http://127.0.0.1:$PORT}
+if [ "$refresh" -eq 1 ]; then
+  echo "Build refreshed. Preview: $url"
+  exit 0
+fi
+
+echo "Preview: $url"
+exec npx vite preview --host 0.0.0.0 --port "$PORT" --strictPort

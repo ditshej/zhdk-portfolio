@@ -32,6 +32,11 @@ Portfolio website for the ZHdK application (Bachelor Game Design). Domain: zhdk-
 - The repository is public. Never commit real personal data (names, addresses, grades, application documents) or secrets.
 - Use only invented test data.
 
+## Preview
+
+- `bin/preview` installs (only when `package-lock.json` changed), builds and serves `dist/` on `0.0.0.0:8132` (`vite preview`). `bin/preview --refresh` only installs and builds; a running server shows the new build.
+- Ports: preview 8132 (`http://mb-air.tailcf3294.ts.net:8132`), Mailpit 8133, SMTP `127.0.0.1:18133`. The site sends no mails, so the script starts no Mailpit; 8133 stays reserved.
+
 ## Deploy and hosting
 
 - Planned: static site on Plesk at Metanet (see `docs/plan.md`). No deployment without an explicit task.

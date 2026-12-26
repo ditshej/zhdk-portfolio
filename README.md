@@ -23,6 +23,7 @@ npm run dev        # http://localhost:5173
 npm run build      # production build in dist/
 npm test           # unit tests with coverage
 npm run test:e2e   # browser tests (needs: npx playwright install)
+bin/preview        # production build served on http://localhost:8132
 ```
 
 Controls: move with WASD or arrow keys, interact with E/Enter/Space, cancel with C/Escape, click or tap the floor to set a target. Rooms are switched in the menu; the language (DE/EN) too.
