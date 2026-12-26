@@ -1,5 +1,5 @@
 import type { Scene } from 'three';
-import type { ActionState } from './actions';
+import type { ActionState, Point } from './actions';
 import type { TranslationKey } from '../i18n/types';
 
 /** What the core hands to a room when it is mounted. */
@@ -7,6 +7,10 @@ export interface RoomContext {
   scene: Scene;
   /** Tells the core the current target was reached. */
   clearTarget(): void;
+  /** Where the camera looks. `snap` jumps there instead of following smoothly. */
+  setCameraFocus(point: Point, snap?: boolean): void;
+  /** Shows a short notice made of these keys (joined by the menu), or hides it with null. */
+  setNotice(keys: readonly TranslationKey[] | null): void;
 }
 
 /** A room is one module in `src/rooms/<id>/`. */

@@ -31,8 +31,8 @@ test('loads without console errors and shows a canvas', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   await expect(page.locator('canvas')).toBeVisible();
-  await expect(page.getByTestId('room-title')).toHaveText('Testraum A');
-  await expect(page).toHaveURL(/#\/test-a$/);
+  await expect(page.getByTestId('room-title')).toHaveText('Vorraum');
+  await expect(page).toHaveURL(/#\/vorraum$/);
   expect(errors).toEqual([]);
 });
 
@@ -54,7 +54,7 @@ test('menu works with the keyboard and Escape closes it', async ({ page }) => {
   await expect(page.getByTestId('menu-panel')).toBeVisible();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#\/test-b$/);
+  await expect(page).toHaveURL(/#\/test-a$/);
   await expect(page.getByTestId('menu-panel')).toBeHidden();
   await page.getByTestId('menu-button').click();
   await page.keyboard.press('Escape');
@@ -63,8 +63,8 @@ test('menu works with the keyboard and Escape closes it', async ({ page }) => {
 
 test('unknown room id leads to the start room', async ({ page }) => {
   await page.goto('/#/does-not-exist');
-  await expect(page.getByTestId('room-title')).toHaveText('Testraum A');
-  await expect(page).toHaveURL(/#\/test-a$/);
+  await expect(page.getByTestId('room-title')).toHaveText('Vorraum');
+  await expect(page).toHaveURL(/#\/vorraum$/);
 });
 
 test('direct link opens room 2', async ({ page }) => {
@@ -78,7 +78,7 @@ for (const [key, label] of [
 ] as const) {
   test(`key ${label} moves the cube`, async ({ page, isMobile }) => {
     test.skip(isMobile, 'keyboard test');
-    await page.goto('/');
+    await page.goto('/#/test-a');
     const before = await state(page);
     await page.keyboard.down(key);
     await page.waitForTimeout(300);
@@ -98,7 +98,7 @@ test('tap/click on the floor sets a target and the cube walks there', async ({
     !(await hasWebGL(page)),
     'Browser has no WebGL (headless Firefox in the container)',
   );
-  await page.goto('/');
+  await page.goto('/#/test-a');
   const box = await page.locator('canvas').boundingBox();
   if (!box) throw new Error('canvas has no box');
   // Slightly right of the screen centre is on the floor in the isometric view.
@@ -123,7 +123,7 @@ test('language switch to EN updates texts, html lang and survives reload', async
   await page.locator('[data-locale="en"]').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByTestId('menu-button')).toHaveText('Menu');
-  await expect(page.getByTestId('room-title')).toHaveText('Test room A');
+  await expect(page.getByTestId('room-title')).toHaveText('Entrance garden');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByTestId('menu-button')).toHaveText('Menu');
