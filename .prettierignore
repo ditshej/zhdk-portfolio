@@ -4,3 +4,10 @@ skills-lock.json
 package-lock.json
 pnpm-lock.yaml
 yarn.lock
+
+coverage/
+dist/
+dist-e2e/
+playwright-report/
+test-results/
+node_modules/

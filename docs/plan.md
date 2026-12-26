@@ -1,24 +1,35 @@
-# Plan: ZHdK portfolio, base setup
+# Plan: portfolio game, foundation only
 
-Status: scope set by the owner on 2026-12-26. First only a repository that agents can work in, with a short README. Content, design, stack, hosting and deadlines follow in a separate plan.
+Status: **accepted** (owner's choice on 2026-12-26: repository scaffold, core, DE/EN texts). Rooms, game types and content come in a separate pass by the owner.
 
 ## Goal
 
-Set up the repository so that agents can work in it.
+A technical foundation for a portfolio game (ZHdK application, Bachelor Game Design) on which the rooms are built later.
 
-## Scope
+## Already decided
 
-- Short README (purpose: portfolio for the ZHdK application, Bachelor Game Design; domain zhdk-portfolio.ditshej.ch).
-- `CLAUDE.md` with project knowledge (today: stack open, branch and commit rules from the enforcement base).
-- `docs/plan.md`: this plan.
-- Enforcement base (rig-enforcement, neutral variant, no stack).
-- CI proposal in the pull request description (only jobs that run without a stack).
+- **Domain:** `zhdk-portfolio.ditshej.ch`, submitted online.
+- **Look:** flat vector, pastel "sky, petrol and coral", variant **3g**. Character: the ghost from ditshej.ch.
+- **Element library:** document "Element library · Pastel 3g"; in the repository as PR #3 (waiting for merge).
+- **Tech:** Three.js with TypeScript and Vite. One core; each room is its own module.
+- **Language:** German and English.
+- **Devices:** desktop and phone.
+- **Hosting:** Plesk at Metanet, static site. Deploy only after the owner's go.
 
-## Non-goals
+## Scope of the foundation
 
-Content, design, stack, hosting, deploy, deadlines.
+1. Repository scaffold: Vite, TypeScript, Three.js, lint and tests.
+2. Core: controls (keyboard, click/touch), interface for room modules, room switching via menu.
+3. Texts DE/EN: one translation file per language, language switch.
+
+To test the core there are only two simple placeholder rooms (no design).
+
+## Non-goals (for now)
+
+- Example room (entrance hall with the ghost) and list view: later.
+- Rooms, game types, content, glasses: come in the owner's pass.
+- Deploy to the server.
 
 ## Tasks
 
-1. Prerequisite: branch `main` exists.
-2. Base setup as one pull request, reviewed, merged by the owner.
+- One task for Gimli: scaffold + core + DE/EN texts as one pull request.

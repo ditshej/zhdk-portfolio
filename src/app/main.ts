@@ -1,0 +1,66 @@
+import { hashForRoom, roomIdFromHash } from '../core/router';
+import { createI18n } from '../i18n';
+import { createRoomRegistry } from '../rooms';
+import { Game } from './game';
+import { bindKeyboard } from './input';
+import { Menu } from './menu';
+
+declare global {
+  interface Window {
+    /** Test hook. Only present in dev and e2e builds. */
+    __game?: { state(): Record<string, unknown>; locale(): string };
+  }
+}
+
+function safeStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+const app = document.getElementById('app');
+if (!app) throw new Error('Missing #app');
+
+const registry = createRoomRegistry();
+const i18n = createI18n({
+  storage: safeStorage(),
+  languages: navigator.languages?.length
+    ? navigator.languages
+    : [navigator.language],
+  onLocale: (locale) => {
+    document.documentElement.lang = locale;
+  },
+});
+
+const game = new Game(registry, app);
+const menu = new Menu({
+  root: app,
+  registry,
+  i18n,
+  getActiveRoomId: () => game.currentRoom?.id ?? null,
+  onSelectRoom: (id) => {
+    // The hashchange handler does the actual switch, so the URL is the single source of truth.
+    if (roomIdFromHash(window.location.hash) === id) return;
+    window.location.hash = hashForRoom(id);
+  },
+});
+
+function syncRoomFromHash(): void {
+  const room = game.switchRoom(roomIdFromHash(window.location.hash));
+  // Unknown ids are corrected in the URL without adding a history entry.
+  if (roomIdFromHash(window.location.hash) !== room.id) {
+    history.replaceState(null, '', hashForRoom(room.id));
+  }
+  menu.render();
+}
+
+window.addEventListener('hashchange', syncRoomFromHash);
+bindKeyboard(game.actions, () => menu.isOpen);
+syncRoomFromHash();
+game.start();
+
+if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+  window.__game = { state: () => game.debugState(), locale: () => i18n.locale };
+}
