@@ -30,6 +30,6 @@ Controls: move with WASD or arrow keys, interact with E/Enter/Space, cancel with
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 Nothing is committed directly to `main`; work goes through pull requests.
 
-Look and building blocks: [`docs/element-library.md`](docs/element-library.md) (documentation only, no game code yet).
+Look and building blocks: [`docs/element-library.md`](docs/element-library.md).
 
 See `docs/plan.md` for the plan and `CLAUDE.md` for project knowledge.
