@@ -1,0 +1,116 @@
+# Element library · Pastell 3g
+
+This is documentation only. It describes every building block of the game look **3g** ("Sky, Petrol & Coral") in one place. There is no game code here. The stack is still open.
+
+Full page: ![Overview of the whole library](element-library/overview.png)
+
+## Purpose
+
+The library is the reference for building the portfolio game: colours, UI, room blocks, characters and the glasses mode. It comes from a Three.js prototype (HTML + Three.js). Which technology the game uses is not decided.
+
+## Look rules (3g)
+
+- **Walls** and everything that counts as wall are Sky (`#9cc8e8`): stair edges and the lower part of the gallery (gallery front = wall).
+- **Floors** stay light: Cream (`#faf1e4`) and Sand (`#f0e0c8`) tiles below.
+- **Stair steps** = **gallery floor** = Sand light (`#f3e5d0`).
+- **Doors** stand out in Petrol (`#2e7d82`).
+- **Railings**, skirting boards and text are dark Petrol (`#1f5c63`).
+- **Accents** (carpet, pots, active buttons) are Coral (`#ff9f8f`). Pedestal and bench are light Coral (`#ffc2b4`).
+- **Glasses:** the room turns dark (`#0e0820`) and only important things glow in neon. Neon appears only with the glasses.
+
+## 01 Colours
+
+20 colours with name, hex value and use.
+
+![Colour swatches](element-library/colors.png)
+
+| Name              | Hex       | Use                        |
+| ----------------- | --------- | -------------------------- |
+| Himmel (Sky)      | `#9cc8e8` | Left walls, stair edges    |
+| Himmel hell       | `#b6d8f0` | Right walls, gallery front |
+| Himmel sehr hell  | `#dcecf8` | Surfaces, hover            |
+| Creme             | `#faf1e4` | Floor below (tile A)       |
+| Sand              | `#f0e0c8` | Floor below (tile B)       |
+| Sand hell         | `#f3e5d0` | Stair steps, gallery floor |
+| Petrol            | `#2e7d82` | Doors, main button         |
+| Petrol dunkel     | `#1f5c63` | Railings, skirting, text   |
+| Petrol hell       | `#d4ebea` | Labels                     |
+| Koralle           | `#ff9f8f` | Carpet, pots, active       |
+| Koralle hell      | `#ffc2b4` | Pedestal, bench            |
+| Koralle sehr hell | `#ffe2da` | Cat hint, background       |
+| Holz              | `#dcb48c` | Clock, frames              |
+| Pflanze           | `#86c9a6` | Plants                     |
+| Katze             | `#ffd59a` | Cat                        |
+| Nacht             | `#0e0820` | Glasses: room              |
+| Neon Cyan         | `#00e5ff` | Glasses: signposts         |
+| Neon Pink         | `#ff4fd8` | Glasses: projects          |
+| Neon Gelb         | `#ffcf3f` | Glasses: secrets           |
+| Neon Grün         | `#39ff9f` | Glasses: hidden things     |
+
+Further tokens used by the blocks (not shown as swatches in the prototype):
+
+| Name            | Hex       | Use                     |
+| --------------- | --------- | ----------------------- |
+| Wall cap        | `#eaf5fc` | Wall cover              |
+| Frame           | `#ffffff` | Door and window frames  |
+| Window          | `#f6fbff` | Window glass            |
+| Blush           | `#f5a3a3` | Ghost cheeks            |
+| Knob            | `#d8b24a` | Door knob (gold)        |
+| Page background | `#f6fafd` | Library page background |
+| Ink 2           | `#3f6a74` | Secondary text          |
+| Coral ink       | `#5a2a22` | Text on Coral           |
+
+## 02 Typeface
+
+Not decided. The prototype uses DejaVu Sans (and DejaVu Sans Mono for the glasses mode) as a placeholder. The real typeface (for example a round sans) is chosen during planning.
+
+Sizes in the prototype: title 34 bold, room title 22 bold, text 16 regular, small 13 regular, glasses mono 14 with letter spacing.
+
+## 03 UI elements
+
+Room sign, buttons (normal, active, hover, off), main and secondary button, icon buttons, speech bubbles (ghost, cat), hint bar, key hints, labels, progress, dialog, project card and the list view (without the game).
+
+![UI elements](element-library/ui-elements.png)
+
+## 04 Room blocks
+
+15 blocks, each shown alone with the same camera and light as in the game:
+
+1. Floor: Cream / Sand tiles, edge = wall colour
+2. Room corner: Sky walls, light cap, skirting dark Petrol
+3. Wall with window: white frame, sill
+4. Door: Petrol with panels, white frame, gold knob
+5. Double door: main entrance and big rooms
+6. Stairs: edges = wall (Sky), steps = gallery floor (Sand)
+7. Gallery edge: front = wall, floor above Sand, railing dark Petrol
+8. Carpet: Coral with white border, leads to the door
+9. Project pedestal: light Coral, the picture card turns towards the camera
+10. Wall picture: large project image for project rooms
+11. Portrait: wooden frame, ghost on Coral ("About me")
+12. Plant: Coral pot
+13. Clock: wood, hides a key with the glasses
+14. Bench: light Coral, feet dark Petrol
+15. Floor lamp (new): shade Coral, foot dark Petrol
+
+![Room blocks](element-library/room-blocks.png)
+
+## 05 Characters and objects
+
+Ghost (white, pink cheeks, eyes dark Petrol), ghost waving, ghost with glasses (lenses glow pink), cat (gives hints), glasses and key.
+
+![Characters and objects](element-library/characters.png)
+
+## 06 Glasses
+
+With the glasses the room is dark and only important things glow. One colour per idea:
+
+| Colour | Idea                                          |
+| ------ | --------------------------------------------- |
+| Cyan   | Signposts (doors)                             |
+| Pink   | Projects (pedestals, light dots)              |
+| Yellow | Secrets (key, clock)                          |
+| Green  | Hidden things (secret door, loose floor tile) |
+
+Which ideas make it into the game is still open. The prototype shows all four. It also shows glasses buttons, scanner labels and a speech bubble.
+
+![Glasses mode](element-library/glasses.png)

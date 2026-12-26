@@ -23,6 +23,10 @@ Portfolio website for the ZHdK application (Bachelor Game Design). Domain: zhdk-
 - Active room is in the URL hash (`#/<id>`). Test hook `window.__game` exists only in dev and in the e2e build (`vite build --mode e2e`).
 - Headless Firefox in the agent container has no WebGL: canvas/tap tests skip there; the app shows a notice instead of crashing.
 
+## Look
+
+- The look (palette 3g, UI, room blocks, glasses) is documented in `docs/element-library.md`. Follow it when building.
+
 ## Privacy and test data
 
 - The repository is public. Never commit real personal data (names, addresses, grades, application documents) or secrets.
@@ -30,7 +34,7 @@ Portfolio website for the ZHdK application (Bachelor Game Design). Domain: zhdk-
 
 ## Deploy and hosting
 
-- Not decided yet. No deployment without an explicit task.
+- Planned: static site on Plesk at Metanet (see `docs/plan.md`). No deployment without an explicit task.
 
 ## Enforcement
 

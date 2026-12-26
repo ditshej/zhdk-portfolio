@@ -10,7 +10,7 @@ A technical foundation for a portfolio game (ZHdK application, Bachelor Game Des
 
 - **Domain:** `zhdk-portfolio.ditshej.ch`, submitted online.
 - **Look:** flat vector, pastel "sky, petrol and coral", variant **3g**. Character: the ghost from ditshej.ch.
-- **Element library:** document "Element library · Pastel 3g"; in the repository as PR #3 (waiting for merge).
+- **Element library:** document "Element library · Pastel 3g"; in the repository as `docs/element-library.md`.
 - **Tech:** Three.js with TypeScript and Vite. One core; each room is its own module.
 - **Language:** German and English.
 - **Devices:** desktop and phone.
