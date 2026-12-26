@@ -47,14 +47,19 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   isMobile,
 }) => {
   test.skip(isMobile, 'keyboard test');
+  // Software WebGL under many parallel workers is slow; give the steering loop room.
+  test.setTimeout(90_000);
   await page.goto('/');
   const start = await state(page);
   // Walk "up" (away from the viewer = towards the middle), then around the ring.
+  // Hold the key until the ghost moved; under load, frames are slow and a fixed time is flaky.
   await page.keyboard.down('w');
-  await page.waitForTimeout(900);
+  await expect
+    .poll(async () => dist((await state(page)).ghost, start.ghost), {
+      timeout: 10_000,
+    })
+    .toBeGreaterThan(1);
   await page.keyboard.up('w');
-  const moved = await state(page);
-  expect(dist(moved.ghost, start.ghost)).toBeGreaterThan(1);
   await expect(page.getByTestId('door-hint')).toBeHidden();
 
   // Walk until a door is in reach with simple steering from the test state.
@@ -62,8 +67,13 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   for (let i = 0; i < 120; i++) {
     const s = await state(page);
     if (s.nearHouse !== null) break;
-    const goal = s.houses[doorIndex]?.approach;
-    if (!goal) throw new Error('no door');
+    const house = s.houses[doorIndex];
+    if (!house) throw new Error('no door');
+    // Aim closer to the door than `approach` (about 0.55 away), so the dead zone stays inside the reach.
+    const goal = {
+      x: house.door.x + 0.6 * (house.approach.x - house.door.x),
+      z: house.door.z + 0.6 * (house.approach.z - house.door.z),
+    };
     // Screen right = (+x, -z); screen up = (-x, -z).
     const dx = goal.x - s.ghost.x;
     const dz = goal.z - s.ghost.z;
