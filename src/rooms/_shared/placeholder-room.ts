@@ -1,6 +1,5 @@
 import {
   BoxGeometry,
-  Color,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
@@ -58,7 +57,7 @@ export function createPlaceholderRoom(options: PlaceholderOptions): Room {
     update(dt, actions: ActionState) {
       if (!cube || !marker) return;
       interactions += actions.interact ? 1 : 0;
-      (cube.material as MeshBasicMaterial).color = new Color(
+      (cube.material as MeshBasicMaterial).color.setHex(
         interactions % 2 === 0 ? options.cubeColor : options.cubeAltColor,
       );
 

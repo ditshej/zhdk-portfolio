@@ -7,6 +7,8 @@ export interface MenuOptions {
   i18n: I18n;
   getActiveRoomId: () => string | null;
   onSelectRoom: (id: string) => void;
+  /** False when no WebGL canvas exists; the menu then shows a notice. */
+  hasCanvas: boolean;
 }
 
 /** HTML overlay: room list and language switch. Keyboard operable, Escape closes it. */
@@ -16,6 +18,7 @@ export class Menu {
   private readonly panel = document.createElement('div');
   private readonly title = document.createElement('p');
   private readonly hint = document.createElement('p');
+  private readonly notice = document.createElement('p');
 
   constructor(private readonly o: MenuOptions) {
     const bar = document.createElement('header');
@@ -32,6 +35,10 @@ export class Menu {
     bar.append(this.toggle, this.title);
 
     this.hint.className = 'hint';
+    this.notice.className = 'notice';
+    this.notice.setAttribute('role', 'status');
+    this.notice.dataset['testid'] = 'no-webgl-notice';
+    this.notice.hidden = o.hasCanvas;
     this.panel.id = 'menu-panel';
     this.panel.className = 'menu';
     this.panel.setAttribute('role', 'dialog');
@@ -40,12 +47,15 @@ export class Menu {
     this.panel.hidden = true;
 
     window.addEventListener('keydown', (e) => {
-      if (this.open && e.key === 'Escape') {
+      if (!this.open) return;
+      if (e.key === 'Escape') {
         e.preventDefault();
         this.setOpen(false);
+      } else if (e.key === 'Tab') {
+        this.trapTab(e);
       }
     });
-    o.root.append(bar, this.hint, this.panel);
+    o.root.append(bar, this.hint, this.notice, this.panel);
     o.i18n.subscribe(() => this.render());
     this.render();
   }
@@ -59,7 +69,32 @@ export class Menu {
     this.panel.hidden = !open;
     this.toggle.setAttribute('aria-expanded', String(open));
     if (open) this.panel.querySelector<HTMLElement>('button')?.focus();
-    else this.toggle.focus();
+    else {
+      // Give focus back to the game surface, so Enter/Space act as "interact" again.
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && this.o.root.contains(active)) {
+        active.blur();
+      }
+    }
+  }
+
+  /** Keeps Tab inside the open dialog (aria-modal). */
+  private trapTab(e: KeyboardEvent): void {
+    const items = [...this.panel.querySelectorAll<HTMLElement>('button')];
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!first || !last) return;
+    const active = document.activeElement;
+    if (!this.panel.contains(active)) {
+      e.preventDefault();
+      first.focus();
+    } else if (e.shiftKey && active === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault();
+      first.focus();
+    }
   }
 
   /** Re-renders all texts and the room list (language or active room changed). */
@@ -70,6 +105,7 @@ export class Menu {
 
     this.toggle.textContent = t('menu.open');
     this.hint.textContent = t('hud.hint');
+    this.notice.textContent = t('notice.noWebgl');
     const room = active
       ? registry.list().find((m) => m.id === active)
       : undefined;

@@ -139,3 +139,54 @@ test('browser language en starts in English', async ({ browser }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await context.close();
 });
+
+test('Space and Enter interact again after the menu was used', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'keyboard test');
+  await page.goto('/');
+  await page.getByTestId('menu-button').click();
+  await page.locator('[data-room-id="test-b"]').click();
+  await expect(page.getByTestId('menu-panel')).toBeHidden();
+  const before = (await state(page)) as State & { interactions: number };
+  // One frame apart, so both presses count as separate interactions.
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Enter');
+  await expect
+    .poll(async () => ((await state(page)) as typeof before).interactions)
+    .toBe(before.interactions + 2);
+  await expect(page.getByTestId('menu-panel')).toBeHidden();
+});
+
+test('Tab stays inside the open menu', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('menu-button').click();
+  const count = await page.getByTestId('menu-panel').locator('button').count();
+  for (let i = 0; i < count + 2; i++) await page.keyboard.press('Tab');
+  const inside = await page.evaluate(() =>
+    document
+      .querySelector('[data-testid="menu-panel"]')
+      ?.contains(document.activeElement),
+  );
+  expect(inside).toBe(true);
+});
+
+test('shows a notice when the browser has no WebGL', async ({ page }) => {
+  await page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...rest: unknown[]
+    ) {
+      if (type.startsWith('webgl') || type === 'experimental-webgl')
+        return null;
+      return (orig as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof orig;
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('no-webgl-notice')).toBeVisible();
+  await expect(page.locator('canvas')).toHaveCount(0);
+});

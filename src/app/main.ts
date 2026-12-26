@@ -40,6 +40,7 @@ const menu = new Menu({
   registry,
   i18n,
   getActiveRoomId: () => game.currentRoom?.id ?? null,
+  hasCanvas: game.canvas !== null,
   onSelectRoom: (id) => {
     // The hashchange handler does the actual switch, so the URL is the single source of truth.
     if (roomIdFromHash(window.location.hash) === id) return;

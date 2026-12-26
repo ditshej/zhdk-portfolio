@@ -6,7 +6,8 @@ export function bindKeyboard(
   isBlocked: () => boolean,
 ): () => void {
   const onKeyDown = (e: KeyboardEvent) => {
-    if (isBlocked() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.defaultPrevented || isBlocked() || e.ctrlKey || e.metaKey || e.altKey)
+      return;
     const el = e.target as HTMLElement | null;
     // Enter/Space on a focused button or field belong to that control.
     if (
