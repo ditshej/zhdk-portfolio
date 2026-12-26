@@ -6,6 +6,7 @@ type State = {
   ghost: Pt;
   target: Pt | null;
   nearHouse: number | null;
+  houseOpacity: number[];
   houses: { title: string; door: Pt; approach: Pt }[];
   entrance: { gate: Pt; start: Pt };
 };
@@ -130,4 +131,44 @@ test('click/tap: the ghost walks to a door, the hint shows in English, then goes
   await click(s.entrance.start);
   await expect(page.getByTestId('door-hint')).toBeHidden({ timeout: 15_000 });
   expect((await state(page)).room).toBe('vorraum');
+});
+
+test('a house that hides the ghost turns transparent and solid again', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  test.skip(
+    !(await hasWebGL(page)),
+    'Browser has no WebGL (headless Firefox in the container)',
+  );
+  await page.goto('/');
+  const click = async (p: Pt) => {
+    const at = await page.evaluate(
+      ([x, z]) => window.__game?.project(x as number, z as number),
+      [p.x, p.z],
+    );
+    if (!at) throw new Error('no projection');
+    if (isMobile) await page.touchscreen.tap(at.x, at.y);
+    else await page.mouse.click(at.x, at.y);
+  };
+  const s = await state(page);
+  expect(s.houseOpacity.every((o) => o === 1)).toBe(true);
+  const door = s.houses[0];
+  if (!door) throw new Error('no door');
+  await click(door.approach);
+  await expect
+    .poll(async () => (await state(page)).houseOpacity[0], {
+      timeout: 15_000,
+    })
+    .toBeLessThan(0.5);
+  await page.waitForTimeout(400);
+  await page.screenshot({
+    path: testInfo.outputPath(`door-project-1-${testInfo.project.name}.png`),
+  });
+  await click(s.entrance.start);
+  await expect
+    .poll(async () => (await state(page)).houseOpacity[0], {
+      timeout: 15_000,
+    })
+    .toBe(1);
 });

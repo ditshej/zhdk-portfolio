@@ -167,7 +167,7 @@ export function layoutGarden(inputs: readonly HouseInput[]): GardenLayout {
 }
 
 /** Local coordinates of a point in the frame of a house (u outward, v sideways). */
-function toLocal(h: House, p: Point): { u: number; v: number } {
+export function toLocal(h: House, p: Point): { u: number; v: number } {
   const d = dir(h.angle);
   const dx = p.x - h.x;
   const dz = p.z - h.z;
@@ -209,34 +209,58 @@ export function constrain(
   p: Point,
   radius = 0.35,
 ): Point {
-  let { x, z } = p;
-  const clampRadius = (min: number, max: number) => {
-    const r = Math.hypot(x, z) || 1e-6;
+  const min = BED_RADIUS + radius;
+  const max = layout.hedgeRadius - 0.5;
+  const clamp = (q: Point): Point => {
+    const r = Math.hypot(q.x, q.z);
+    // Exactly in the middle there is no direction to leave by: use a fixed one.
+    const d = r < 1e-6 ? dir(ENTRANCE_ANGLE) : { x: q.x / r, z: q.z / r };
     const c = Math.min(max, Math.max(min, r));
-    x = (x / r) * c;
-    z = (z / r) * c;
+    return { x: d.x * c, z: d.z * c };
   };
-  clampRadius(BED_RADIUS + radius, layout.hedgeRadius - 0.5);
+  const inHouse = (h: House, q: Point): boolean => {
+    const { u, v } = toLocal(h, q);
+    return (
+      Math.abs(u) < h.depth / 2 + radius - 1e-9 &&
+      Math.abs(v) < h.width / 2 + radius - 1e-9
+    );
+  };
+  const valid = (q: Point): boolean => {
+    const r = Math.hypot(q.x, q.z);
+    return (
+      r >= min - 1e-9 &&
+      r <= max + 1e-9 &&
+      !layout.houses.some((h) => inHouse(h, q))
+    );
+  };
+
+  let q = clamp(p);
   for (const h of layout.houses) {
-    const { u, v } = toLocal(h, { x, z });
+    if (!inHouse(h, q)) continue;
+    // Leave the house by the side that is valid and closest; at a corner the
+    // nearest side may lie outside the hedge, then another side is taken.
+    const { u, v } = toLocal(h, q);
     const hu = h.depth / 2 + radius;
     const hv = h.width / 2 + radius;
-    if (Math.abs(u) >= hu || Math.abs(v) >= hv) continue;
-    const out =
-      hu - Math.abs(u) < hv - Math.abs(v)
-        ? fromLocal(h, (u < 0 ? -1 : 1) * hu, v)
-        : fromLocal(h, u, (v < 0 ? -1 : 1) * hv);
-    x = out.x;
-    z = out.z;
+    const exits = [
+      { cost: hu - u, point: fromLocal(h, hu, v) },
+      { cost: hu + u, point: fromLocal(h, -hu, v) },
+      { cost: hv - v, point: fromLocal(h, u, hv) },
+      { cost: hv + v, point: fromLocal(h, u, -hv) },
+    ].sort((a, b) => a.cost - b.cost);
+    const exit =
+      exits.find((e) => valid(e.point)) ??
+      exits.map((e) => ({ ...e, point: clamp(e.point) })).at(0);
+    if (exit) q = exit.point;
   }
-  return { x, z };
+  return q;
 }
 
 /** The house whose door is within reach of the point, or null. */
 export function doorNear(
   layout: GardenLayout,
   p: Point,
-  reach = 1.5,
+  reach = 1,
 ): House | null {
   let best: House | null = null;
   let bestDist = reach;

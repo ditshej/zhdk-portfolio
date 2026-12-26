@@ -40,6 +40,8 @@ const SPECIES = [
   { color: 0xf5a3a3, sides: 7 },
 ] as const;
 
+const houseName = (index: number) => `house-${index}`;
+
 const lambert = (color: number) => new MeshLambertMaterial({ color });
 const flat = (geometry: BufferGeometry) => geometry.rotateX(-Math.PI / 2);
 
@@ -81,7 +83,7 @@ function flowerMeshes(flowers: Flower[], y: number): InstancedMesh[] {
   });
 }
 
-/** Builds everything that stands in the garden. Returns the group and the lights. */
+/** Builds everything that stands in the garden (lights, ground, paths, flowers, hedge, houses, glass door). */
 export function buildGarden(layout: GardenLayout, seed: number): Group {
   const root = new Group();
   const add = (...o: Object3D[]) => root.add(...o);
@@ -187,7 +189,10 @@ export function buildGarden(layout: GardenLayout, seed: number): Group {
     knob.rotation.x = Math.PI / 2;
     knob.position.set(0.3, 0.85, -0.12);
     door.add(frame, leaf, knob);
-    add(wall, top, door);
+    const house = new Group();
+    house.name = houseName(h.index);
+    house.add(wall, top, door);
+    add(house);
   }
 
   // Glass door in the hedge gap at the entrance.
@@ -215,6 +220,27 @@ export function buildGarden(layout: GardenLayout, seed: number): Group {
   );
   add(gate);
   return root;
+}
+
+/** Fades one house (all its meshes) between invisible (0) and solid (1). */
+export function setHouseOpacity(
+  root: Object3D,
+  index: number,
+  opacity: number,
+): void {
+  const house = root.getObjectByName(houseName(index));
+  if (!house) return;
+  const solid = opacity >= 0.999;
+  house.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    for (const m of ([] as Material[]).concat(o.material)) {
+      const wasSolid = !m.transparent;
+      m.opacity = solid ? 1 : opacity;
+      m.transparent = !solid;
+      m.depthWrite = solid;
+      if (wasSolid === m.transparent) m.needsUpdate = true;
+    }
+  });
 }
 
 function sun(): DirectionalLight {

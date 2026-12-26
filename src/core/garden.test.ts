@@ -123,6 +123,41 @@ describe('walking', () => {
   });
 });
 
+describe('walking at corners and doors', () => {
+  for (const n of [5, 8]) {
+    const layout = layoutGarden(houses(n));
+    const max = layout.hedgeRadius - 0.5;
+    it(`keeps the walker inside the hedge at every house corner (N=${n})`, () => {
+      for (const h of layout.houses) {
+        for (let gx = -4; gx <= 4; gx += 0.25) {
+          for (let gz = -4; gz <= 4; gz += 0.25) {
+            const p = constrain(layout, { x: h.x + gx, z: h.z + gz });
+            const r = Math.hypot(p.x, p.z);
+            expect(r).toBeLessThanOrEqual(max + 1e-6);
+            expect(r).toBeGreaterThanOrEqual(BED_RADIUS + 0.35 - 1e-6);
+          }
+        }
+      }
+    });
+    it(`shows no door hint on the ring path (N=${n})`, () => {
+      for (const path of layout.paths) {
+        for (let a = -0.5; a <= 0.5; a += 0.05) {
+          const ang = path.angle + a;
+          const p = { x: Math.cos(ang) * 3.2, z: Math.sin(ang) * 3.2 };
+          expect(doorNear(layout, p)).toBeNull();
+        }
+      }
+    });
+  }
+  it('pushes the exact middle out of the bed', () => {
+    const layout = layoutGarden(houses(5));
+    const p = constrain(layout, { x: 0, z: 0 });
+    expect(Math.hypot(p.x, p.z)).toBeGreaterThanOrEqual(
+      BED_RADIUS + 0.35 - 1e-9,
+    );
+  });
+});
+
 describe('flowers', () => {
   const layout = layoutGarden(houses(5));
   it('are the same for the same seed', () => {
