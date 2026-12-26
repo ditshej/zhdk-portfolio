@@ -4,17 +4,28 @@ Portfolio website for the ZHdK application (Bachelor Game Design). Domain: zhdk-
 
 ## Stack and commands
 
-- Stack: not decided yet. No package manager, no build, no tests so far.
-- Setup once after cloning: `git config core.hooksPath .githooks/base`.
+- Stack: Vite, TypeScript (strict), Three.js, npm (`package-lock.json`), ESLint, Prettier 3.10.3, Vitest, Playwright 1.64.1 (pinned).
+- Setup once after cloning: `git config core.hooksPath .githooks/base`, then `npm ci`.
+- Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (Vitest with coverage, gate 80 % on `src/core` and `src/i18n`), `npm run build`, `npm run audit`, `npm run test:e2e` (Playwright: Chromium, Firefox, WebKit, phone; local only, not in CI).
 - Checks of the CI job `quality` (run before every push):
   - `npx --yes prettier@3.10.3 --check .`
   - `shellcheck -S warning .githooks/base/* .claude/hooks/base/post-edit.sh`
   - `python3 -m py_compile .claude/hooks/base/pre-bash.py`
+  - `npm ci && npm run lint && npm run typecheck && npm test && npm run build && npm run audit`
 - The object format is SHA-256. CI checks out with `ditshej/rig-ci/checkout@v1`, not `actions/checkout`.
+
+## Structure
+
+- `src/core/`: pure logic, no DOM/WebGL (actions, room interface, registry, router, iso helper). Unit-tested.
+- `src/app/`: DOM and WebGL glue (game loop, menu, keyboard, entry). Covered by Playwright.
+- `src/rooms/<id>/`: one module per room. A room is added only by one line in `src/rooms/index.ts` (registry); the first one is the start room. Rooms read actions (`ActionState`), never keys. `_shared/` holds helpers (placeholder rooms for tests).
+- `src/i18n/`: `de.ts` is the source of keys, `en.ts` must have the same keys (type check). Room titles are keys (`room.<id>.title`).
+- Active room is in the URL hash (`#/<id>`). Test hook `window.__game` exists only in dev and in the e2e build (`vite build --mode e2e`).
+- Headless Firefox in the agent container has no WebGL: canvas/tap tests skip there; the app shows a notice instead of crashing.
 
 ## Look
 
-- The look (palette 3g, UI, room blocks, glasses) is documented in `docs/element-library.md`. Follow it when building. No game code exists yet.
+- The look (palette 3g, UI, room blocks, glasses) is documented in `docs/element-library.md`. Follow it when building.
 
 ## Privacy and test data
 
@@ -23,7 +34,7 @@ Portfolio website for the ZHdK application (Bachelor Game Design). Domain: zhdk-
 
 ## Deploy and hosting
 
-- Not decided yet. No deployment without an explicit task.
+- Planned: static site on Plesk at Metanet (see `docs/plan.md`). No deployment without an explicit task.
 
 ## Enforcement
 
