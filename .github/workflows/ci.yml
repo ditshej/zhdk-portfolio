@@ -15,6 +15,24 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: ditshej/rig-ci/checkout@v1
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Formatter
+        run: npx --yes prettier@3.10.3 --check .
+      - name: Static analysis
+        if: success() || failure()
+        run: |
+          shellcheck -S warning .githooks/base/* .claude/hooks/base/post-edit.sh
+          python3 -m py_compile .claude/hooks/base/pre-bash.py
+      - name: Tests and dependency audit
+        if: success() || failure()
+        run: echo "No stack yet; tests and dependency audit come with the stack."
   security:
     uses: ditshej/rig-ci/.github/workflows/security.yml@v1
   gitleaks:
