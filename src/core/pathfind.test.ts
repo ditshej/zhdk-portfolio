@@ -98,3 +98,26 @@ describe('walkPath', () => {
     expect(Math.hypot(end.x - h.x, end.z - h.z)).toBeLessThan(4);
   });
 });
+
+describe('walkPath worst case (unreachable targets)', () => {
+  const layout = layoutPark(PARK, HOUSES, FLOWER_SEED);
+  const r = layout.plan.radius;
+  const from = { x: 1, z: 1 };
+  // Expected points recorded with the former linear open-list search.
+  it('target outside the park: same path as before', () => {
+    const path = walkPath(layout, from, { x: r + 5, z: 0 });
+    expect(path).toEqual([
+      { x: 7.2, z: 1.6 },
+      { x: 9.200000000000001, z: 0.4 },
+      { x: 16.400000000000002, z: -1.2000000000000002 },
+      { x: 19.6, z: 0 },
+    ]);
+  });
+  it('target outside on the other side: same path as before', () => {
+    const path = walkPath(layout, from, { x: -r - 3, z: 4 });
+    expect(path).toEqual([
+      { x: -16.8, z: 0.8 },
+      { x: -19.6, z: 2.8000000000000003 },
+    ]);
+  });
+});
