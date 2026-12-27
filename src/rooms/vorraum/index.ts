@@ -5,21 +5,29 @@ import {
   doorNear,
   layoutPark,
   moveWalker,
+  routeFromTo,
   routeToHouse,
 } from '../../core/garden';
+import { followRoute, type RouteProgress } from '../../core/follow';
 import { moveToWorld } from '../../core/iso';
 import type { Room, RoomContext, RoomModule } from '../../core/room';
 import { FLOWER_SEED, HOUSES, PARK } from './config';
 import { createGhost } from './ghost';
-import { hidingHouses, hidingTrees } from '../../core/occlusion';
+import {
+  hidingHouses,
+  hidingSignposts,
+  hidingTrees,
+} from '../../core/occlusion';
 import {
   buildPark,
   createShadow,
   disposeTree,
   setHouseOpacity,
+  setSignpostOpacity,
   setTreeOpacity,
   SHADOW_Y,
 } from './scene';
+import { buildSignposts, type Signposts } from './signpost';
 
 const SPEED = 4; // world units per second
 const REACHED = 0.05;
@@ -41,9 +49,17 @@ function createVorraum(): Room {
   let heading = layout.gate.rotationY;
   let target: Point | null = null;
   let nearHouse: number | null = null;
+  let signposts: Signposts | null = null;
+  let stopLocale: (() => void) | null = null;
+  // Walking along the paths to a tapped house.
+  let route: Point[] | null = null;
+  let routeHouse: number | null = null;
+  let progress: RouteProgress = { index: 0 };
   let time = 0;
   const opacity = layout.houses.map(() => 1);
   const treeOpacity = layout.trees.map(() => 1);
+  const postOpacity = layout.signposts.map(() => 1);
+  const postCenters = layout.signposts.map((p) => p.at);
 
   return {
     mount(context) {
@@ -51,8 +67,16 @@ function createVorraum(): Room {
       pos = layout.start;
       opacity.fill(1);
       treeOpacity.fill(1);
+      postOpacity.fill(1);
+      route = null;
+      routeHouse = null;
       heading = layout.gate.rotationY;
       garden = buildPark(layout);
+      const title = (house: number) =>
+        context.text(HOUSES[house]?.titleKey ?? 'room.vorraum.title');
+      signposts = buildSignposts(layout.signposts, title);
+      garden.add(signposts.group);
+      stopLocale = context.onLocale(() => signposts?.setLabels(title));
       ghost = createGhost();
       marker = new Mesh(
         new RingGeometry(0.25, 0.4, 24).rotateX(-Math.PI / 2),
@@ -75,11 +99,38 @@ function createVorraum(): Room {
       const dir = moveToWorld(actions.move);
       let want: Point | null = null;
       target = actions.target;
+      const tapped = /^house:(\d+)$/.exec(actions.pick ?? '');
+      if (dir.x !== 0 || dir.z !== 0 || actions.cancel) {
+        // Keyboard input cancels a route.
+        route = null;
+        routeHouse = null;
+      } else if (tapped) {
+        // A tap on a house or its sign: follow the paths to its door.
+        const index = Number(tapped[1]);
+        const found = routeFromTo(layout, pos, index);
+        ctx.clearTarget();
+        target = null;
+        route = found.length > 0 ? found : null;
+        routeHouse = route ? index : null;
+        progress = { index: 0 };
+      } else if (actions.target) {
+        // A tap on the ground replaces the route.
+        route = null;
+        routeHouse = null;
+      }
       if (dir.x !== 0 || dir.z !== 0) {
         // Keyboard movement wins over a pending target.
         ctx.clearTarget();
         target = null;
         want = { x: pos.x + dir.x * step, z: pos.z + dir.z * step };
+      } else if (route) {
+        const next = followRoute(route, progress, pos, step);
+        progress = next.progress;
+        want = next.want;
+        if (!want) {
+          route = null;
+          routeHouse = null;
+        }
       } else if (target) {
         const dx = target.x - pos.x;
         const dz = target.z - pos.z;
@@ -107,9 +158,11 @@ function createVorraum(): Room {
           heading += diff * Math.min(1, TURN * dt);
         }
         // Blocked by a wall or a tree: give up on the target instead of pushing on.
-        if (target && moved < step * 0.1) {
+        if ((target || route) && moved < step * 0.1) {
           ctx.clearTarget();
           target = null;
+          route = null;
+          routeHouse = null;
         }
         pos = next;
       }
@@ -117,8 +170,9 @@ function createVorraum(): Room {
       ghost.position.set(pos.x, HOVER + BOB * Math.sin(time * 4), pos.z);
       shadow.position.set(pos.x, SHADOW_Y, pos.z);
       ghost.rotation.y = heading;
-      marker.visible = target !== null;
-      if (target) marker.position.set(target.x, 0.06, target.z);
+      const goal = route ? (route[route.length - 1] ?? null) : target;
+      marker.visible = goal !== null;
+      if (goal) marker.position.set(goal.x, 0.06, goal.z);
 
       // Door hint: shown only while the ghost stands at a door. The door stays closed.
       const house = doorNear(layout, pos);
@@ -145,6 +199,7 @@ function createVorraum(): Room {
         });
       fade(opacity, hidingHouses(layout.houses, pos), setHouseOpacity);
       fade(treeOpacity, hidingTrees(layout.trees, pos), setTreeOpacity);
+      fade(postOpacity, hidingSignposts(postCenters, pos), setSignpostOpacity);
       ctx.setCameraFocus(pos);
     },
 
@@ -155,6 +210,11 @@ function createVorraum(): Room {
         disposeTree(o);
       }
       ctx?.setNotice(null);
+      stopLocale?.();
+      stopLocale = null;
+      signposts = null;
+      route = null;
+      routeHouse = null;
       garden = ghost = shadow = marker = null;
       ctx = null;
       target = null;
@@ -168,6 +228,13 @@ function createVorraum(): Room {
         nearHouse,
         houseOpacity: [...opacity],
         treeOpacity: [...treeOpacity],
+        postOpacity: [...postOpacity],
+        routeHouse,
+        signLabels: signposts?.labels() ?? [],
+        signposts: layout.signposts.map((p) => ({
+          at: p.at,
+          arms: p.arms.map((a) => ({ house: a.house, angle: a.angle })),
+        })),
         trees: layout.trees.map((t) => ({ x: t.x, z: t.z })),
         /** Standing spots behind a tree, seen from the camera (for tests). */
         treeHideSpots: layout.trees.flatMap((t) => {
@@ -181,6 +248,8 @@ function createVorraum(): Room {
           : null,
         houses: layout.houses.map((h) => ({
           title: h.titleKey,
+          x: h.x,
+          z: h.z,
           door: h.door,
           approach: h.approach,
         })),

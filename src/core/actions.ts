@@ -39,6 +39,8 @@ export interface ActionState {
   readonly cancel: boolean;
   /** Last clicked/tapped floor point, until it is consumed by the room or cancelled. */
   readonly target: Point | null;
+  /** Id of the object that was tapped last (e.g. `house:2`), until it is consumed or cancelled. */
+  readonly pick: string | null;
 }
 
 /** Tracks held actions and one-shot presses; the DOM layer feeds it. */
@@ -47,6 +49,7 @@ export class ActionTracker {
   private interactPressed = false;
   private cancelPressed = false;
   private target: Point | null = null;
+  private pick: string | null = null;
 
   keyDown(code: string): Action | null {
     const action = actionForKey(code);
@@ -67,8 +70,10 @@ export class ActionTracker {
     this.held.clear();
   }
 
-  setTarget(point: Point | null): void {
+  /** `pick` is the id of a tapped object; a new tap on the ground (no pick) replaces it. */
+  setTarget(point: Point | null, pick: string | null = null): void {
     this.target = point;
+    this.pick = point ? pick : null;
   }
 
   /** Snapshot for one frame. Clears the one-shot presses. Cancel also clears the target. */
@@ -82,8 +87,12 @@ export class ActionTracker {
       interact: this.interactPressed,
       cancel: this.cancelPressed,
       target: this.cancelPressed ? null : this.target,
+      pick: this.cancelPressed ? null : this.pick,
     };
-    if (this.cancelPressed) this.target = null;
+    if (this.cancelPressed) {
+      this.target = null;
+      this.pick = null;
+    }
     this.interactPressed = false;
     this.cancelPressed = false;
     return state;
@@ -92,5 +101,6 @@ export class ActionTracker {
   /** Called by a room when it reached the target. */
   clearTarget(): void {
     this.target = null;
+    this.pick = null;
   }
 }
