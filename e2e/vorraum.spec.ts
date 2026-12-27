@@ -481,20 +481,26 @@ async function tapHouseBody(
 ) {
   const h = s.houses[house];
   const route = s.routes[house];
-  const before = route?.[Math.max(0, (route?.length ?? 0) - 3)];
+  const before = route?.[Math.max(0, (route?.length ?? 0) - 4)];
   if (!h || !route || !before) throw new Error('no house');
   const door = route.at(-1) ?? h;
   await page.evaluate(
     ([x, z]) => window.__game?.teleport(x as number, z as number),
     [before.x, before.z],
   );
-  // Let the camera settle on the new spot before projecting points to the screen.
-  await page.evaluate(
-    () =>
-      new Promise<void>((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => done())),
-      ),
-  );
+  // Let the camera settle on the new spot (it glides) before projecting points to the screen.
+  let last = { x: Infinity, z: Infinity };
+  await expect
+    .poll(
+      async () => {
+        const now = (await state(page)).camera.focus;
+        const same = dist(now, last) < 0.03;
+        last = now;
+        return same;
+      },
+      { intervals: [150], timeout: 10_000 },
+    )
+    .toBe(true);
   // The view is clamped to the park, so a house at the edge may be cut off:
   // tap the visible points of the house, closest to its centre first.
   for (const t of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
@@ -563,13 +569,6 @@ for (const house of [0, 1, 2, 3, 4]) {
     test.skip(
       !(await hasWebGL(page)),
       'Browser has no WebGL (headless Firefox in the container)',
-    );
-    // On the phone the camera is limited to the park, so the last house sits at
-    // the screen edge and only a thin strip at its door is visible; a direct
-    // tap there is not reliable. The sign test above covers this house.
-    test.skip(
-      isMobile && house === 4,
-      'House 5 is cut off by the screen edge on the phone',
     );
     await page.goto('/');
     const s = await state(page);

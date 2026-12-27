@@ -10,6 +10,12 @@ export const EDGE_SLACK = 0.1;
 const GHOST_INSET = 1;
 /** Ground depth on screen: sin of the camera elevation for the offset (1, 1, 1). */
 const DEPTH = 1 / Math.sqrt(3);
+/** A world height shows on screen this much shorter: cos of the camera elevation. */
+const RISE = Math.sqrt(2 / 3);
+/** Height of a house with its roof (world units). */
+export const HOUSE_HEIGHT = 2.9;
+/** Space kept around a house that must stay in view (screen units). */
+const KEEP_PAD = 0.5;
 
 export interface View {
   width: number;
@@ -68,16 +74,76 @@ export function parkOverhang(focus: Point, view: View, radius: number): number {
   return Math.max(0, x / view.width, y / view.height);
 }
 
+/** Floor footprint of a house: the four corners of a box `width` x `depth` turned by `rotationY`. */
+export function houseCorners(h: {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  rotationY: number;
+}): Point[] {
+  const c = Math.cos(h.rotationY);
+  const s = Math.sin(h.rotationY);
+  const out: Point[] = [];
+  for (const a of [-1, 1])
+    for (const b of [-1, 1]) {
+      const u = (a * h.width) / 2;
+      const v = (b * h.depth) / 2;
+      // Rotation about Y as in three.js: x' = x cos + z sin, z' = -x sin + z cos.
+      out.push({ x: h.x + u * c + v * s, z: h.z - u * s + v * c });
+    }
+  return out;
+}
+
+/**
+ * Moves the view around `focus` the shortest way until the screen box of the
+ * floor points `keep` (raised by `HOUSE_HEIGHT`, with a small pad) lies inside
+ * it. If the box is larger than the view, it is centred.
+ */
+export function keepInView(
+  focus: Point,
+  view: View,
+  keep: readonly Point[],
+): Point {
+  if (keep.length === 0) return focus;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const k of keep) {
+    const p = toScreen(k);
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y + HOUSE_HEIGHT * RISE);
+  }
+  minX -= KEEP_PAD;
+  maxX += KEEP_PAD;
+  minY -= KEEP_PAD;
+  maxY += KEEP_PAD;
+  const f = toScreen(focus);
+  const axis = (c: number, lo: number, hi: number, size: number) =>
+    hi - lo >= size
+      ? (lo + hi) / 2
+      : Math.min(Math.max(c, hi - size / 2), lo + size / 2);
+  return toFloor({
+    x: axis(f.x, minX, maxX, view.width),
+    y: axis(f.y, minY, maxY, view.height),
+  });
+}
+
 /**
  * Where the camera looks while following `ghost`: the wanted focus, pulled
  * toward the park centre until the view reaches past the park edge by at most
- * `EDGE_SLACK`, but never so far that the ghost leaves the view.
+ * `EDGE_SLACK`, but never so far that the ghost leaves the view. Points in
+ * `keep` (a house at the ghost's door) take precedence over the park edge.
  */
 export function clampFocus(
   wanted: Point,
   ghost: Point,
   view: View,
   radius: number,
+  keep: readonly Point[] = [],
 ): Point {
   let f = wanted;
   if (!fits(f, view, radius, EDGE_SLACK)) {
@@ -102,6 +168,8 @@ export function clampFocus(
       f = { x: wanted.x * lo, z: wanted.z * lo };
     }
   }
+  // A house at the ghost's door stays fully in view, even past the park edge.
+  f = keepInView(f, view, keep);
   // The ghost is always visible: move the view back toward it if needed.
   const g = toScreen(ghost);
   const s = toScreen(f);

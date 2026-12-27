@@ -11,6 +11,7 @@ import {
   routeFromTo,
   routeToHouse,
 } from '../../core/garden';
+import { houseCorners } from '../../core/camera';
 import { followRoute, type RouteProgress } from '../../core/follow';
 import { moveToWorld } from '../../core/iso';
 import { seatPoint, STANDING, stepSit, type SitState } from '../../core/sit';
@@ -41,6 +42,8 @@ const FADE_OPACITY = 0.3; // a house or tree that hides the ghost
 const HOVER = 0.2; // the ghost floats above its shadow
 const BOB = 0.04;
 const SHADOW_RADIUS = 0.55;
+/** The camera keeps a house in view when the ghost is this close to its door. */
+const KEEP_REACH = 4;
 const PARK_EDGE_MARGIN = 1.4; // bush ring (0.3) plus the bush radius, plus a little
 const FADE_SPEED = 5; // opacity change per second
 const SIT_SPEED = 3; // blend per second between standing and sitting
@@ -57,6 +60,7 @@ function createVorraum(): Room {
   let pos: Point = layout.start;
   let heading = layout.gate.rotationY;
   let target: Point | null = null;
+  let keptHouse: number | null = null;
   let nearHouse: number | null = null;
   let signposts: Signposts | null = null;
   let stopLocale: (() => void) | null = null;
@@ -250,6 +254,12 @@ function createVorraum(): Room {
         const titleKey = house ? HOUSES[house.index]?.titleKey : undefined;
         ctx.setNotice(titleKey ? [titleKey, 'vorraum.doorClosed'] : null);
       }
+      // A house close to the ghost stays fully in view, even past the park edge.
+      const close = doorNear(layout, pos, KEEP_REACH);
+      if ((close?.index ?? null) !== keptHouse) {
+        keptHouse = close?.index ?? null;
+        ctx.setCameraKeep(close ? houseCorners(close) : null);
+      }
       // Houses and trees between the camera and the ghost fade out, then fade back in.
       const fade = (
         levels: number[],
@@ -304,6 +314,7 @@ function createVorraum(): Room {
       ctx = null;
       target = null;
       nearHouse = null;
+      keptHouse = null;
     },
 
     debugState() {
