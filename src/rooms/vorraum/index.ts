@@ -148,6 +148,19 @@ function createVorraum(): Room {
       ctx.setCameraFocus(pos);
     },
 
+    // Test hook; dead code in production builds (checked by hooks-build.test.ts).
+    ...(import.meta.env.DEV || import.meta.env.MODE === 'e2e'
+      ? {
+          teleport(point) {
+            if (!canStand(layout, point))
+              throw new Error('teleport: cannot stand there');
+            pos = point;
+            target = null;
+            ctx?.setCameraFocus(pos, true);
+          },
+        }
+      : {}),
+
     unmount() {
       for (const o of [garden, ghost, shadow, marker]) {
         if (!o) continue;
