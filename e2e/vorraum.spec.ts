@@ -291,10 +291,19 @@ test('the camera shows at most a narrow edge outside the park, at the start and 
     if (!at) throw new Error('no projection');
     if (isMobile) await page.touchscreen.tap(at.x, at.y);
     else await page.mouse.click(at.x, at.y);
+    // Sample the overhang on every poll, so it is also checked while walking.
+    let maxOverhang = 0;
     await expect
-      .poll(async () => (await state(page)).target, { timeout: 15_000 })
+      .poll(
+        async () => {
+          const cur = await state(page);
+          maxOverhang = Math.max(maxOverhang, cur.camera.overhang);
+          return cur.target;
+        },
+        { timeout: 15_000 },
+      )
       .toBeNull();
-    expect((await state(page)).camera.overhang).toBeLessThanOrEqual(0.1);
+    expect(maxOverhang).toBeLessThanOrEqual(0.1);
   }
 });
 

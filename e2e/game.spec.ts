@@ -126,8 +126,12 @@ test('language switch to EN updates texts, html lang and survives reload', async
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByTestId('menu-button')).toHaveText('Menu');
   await expect(page.getByTestId('room-title')).toHaveText('Entrance garden');
-  await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  // Do not wait for the load event: under load the WebGL page can take long to finish loading,
+  // and the language is set on DOMContentLoaded-time script execution anyway.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en', {
+    timeout: 15_000,
+  });
   await expect(page.getByTestId('menu-button')).toHaveText('Menu');
 });
 
