@@ -11,6 +11,7 @@ import { ActionTracker, type Point } from '../core/actions';
 import type { TranslationKey } from '../i18n';
 import type { RoomRegistry } from '../core/registry';
 import type { Room, RoomModule } from '../core/room';
+import { CAMERA_OFFSET } from '../core/occlusion';
 
 const VIEW_SIZE = 14; // visible world height of the orthographic camera
 const BACKGROUND = 0xf6efe4;
@@ -118,7 +119,11 @@ export class Game {
 
   private placeCamera(): void {
     const f = this.focus;
-    this.camera.position.set(f.x + 10, 10, f.z + 10);
+    this.camera.position.set(
+      f.x + CAMERA_OFFSET.x,
+      CAMERA_OFFSET.y,
+      f.z + CAMERA_OFFSET.z,
+    );
     this.camera.lookAt(f);
     this.camera.updateMatrixWorld();
   }

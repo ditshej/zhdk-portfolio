@@ -6,6 +6,7 @@ type State = {
   ghost: Pt;
   target: Pt | null;
   nearHouse: number | null;
+  houseOpacity: number[];
   houses: { title: string; door: Pt; approach: Pt }[];
   entrance: { gate: Pt; start: Pt };
 };
@@ -46,14 +47,19 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   isMobile,
 }) => {
   test.skip(isMobile, 'keyboard test');
+  // Software WebGL under many parallel workers is slow; give the steering loop room.
+  test.setTimeout(90_000);
   await page.goto('/');
   const start = await state(page);
   // Walk "up" (away from the viewer = towards the middle), then around the ring.
+  // Hold the key until the ghost moved; under load, frames are slow and a fixed time is flaky.
   await page.keyboard.down('w');
-  await page.waitForTimeout(900);
+  await expect
+    .poll(async () => dist((await state(page)).ghost, start.ghost), {
+      timeout: 10_000,
+    })
+    .toBeGreaterThan(1);
   await page.keyboard.up('w');
-  const moved = await state(page);
-  expect(dist(moved.ghost, start.ghost)).toBeGreaterThan(1);
   await expect(page.getByTestId('door-hint')).toBeHidden();
 
   // Walk until a door is in reach with simple steering from the test state.
@@ -61,8 +67,13 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   for (let i = 0; i < 120; i++) {
     const s = await state(page);
     if (s.nearHouse !== null) break;
-    const goal = s.houses[doorIndex]?.approach;
-    if (!goal) throw new Error('no door');
+    const house = s.houses[doorIndex];
+    if (!house) throw new Error('no door');
+    // Aim closer to the door than `approach` (about 0.55 away), so the dead zone stays inside the reach.
+    const goal = {
+      x: house.door.x + 0.6 * (house.approach.x - house.door.x),
+      z: house.door.z + 0.6 * (house.approach.z - house.door.z),
+    };
     // Screen right = (+x, -z); screen up = (-x, -z).
     const dx = goal.x - s.ghost.x;
     const dz = goal.z - s.ghost.z;
@@ -130,4 +141,44 @@ test('click/tap: the ghost walks to a door, the hint shows in English, then goes
   await click(s.entrance.start);
   await expect(page.getByTestId('door-hint')).toBeHidden({ timeout: 15_000 });
   expect((await state(page)).room).toBe('vorraum');
+});
+
+test('a house that hides the ghost turns transparent and solid again', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  test.skip(
+    !(await hasWebGL(page)),
+    'Browser has no WebGL (headless Firefox in the container)',
+  );
+  await page.goto('/');
+  const click = async (p: Pt) => {
+    const at = await page.evaluate(
+      ([x, z]) => window.__game?.project(x as number, z as number),
+      [p.x, p.z],
+    );
+    if (!at) throw new Error('no projection');
+    if (isMobile) await page.touchscreen.tap(at.x, at.y);
+    else await page.mouse.click(at.x, at.y);
+  };
+  const s = await state(page);
+  expect(s.houseOpacity.every((o) => o === 1)).toBe(true);
+  const door = s.houses[0];
+  if (!door) throw new Error('no door');
+  await click(door.approach);
+  await expect
+    .poll(async () => (await state(page)).houseOpacity[0], {
+      timeout: 15_000,
+    })
+    .toBeLessThan(0.5);
+  await page.waitForTimeout(400);
+  await page.screenshot({
+    path: testInfo.outputPath(`door-project-1-${testInfo.project.name}.png`),
+  });
+  await click(s.entrance.start);
+  await expect
+    .poll(async () => (await state(page)).houseOpacity[0], {
+      timeout: 15_000,
+    })
+    .toBe(1);
 });

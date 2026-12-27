@@ -5,10 +5,13 @@ import { moveToWorld } from '../../core/iso';
 import type { Room, RoomContext, RoomModule } from '../../core/room';
 import { FLOWER_SEED, HOUSES } from './config';
 import { createGhost } from './ghost';
-import { buildGarden, disposeTree } from './scene';
+import { hidingHouses } from '../../core/occlusion';
+import { buildGarden, disposeTree, setHouseOpacity } from './scene';
 
 const SPEED = 4; // world units per second
 const REACHED = 0.05;
+const FADE_OPACITY = 0.3; // a house that hides the ghost
+const FADE_SPEED = 5; // opacity change per second
 const TURN = 14; // how fast the ghost turns to its walking direction
 
 function createVorraum(): Room {
@@ -22,11 +25,13 @@ function createVorraum(): Room {
   let target: Point | null = null;
   let nearHouse: number | null = null;
   let time = 0;
+  const opacity = layout.houses.map(() => 1);
 
   return {
     mount(context) {
       ctx = context;
       pos = layout.entrance.start;
+      opacity.fill(1);
       heading = layout.entrance.rotationY;
       garden = buildGarden(layout, FLOWER_SEED);
       ghost = createGhost();
@@ -101,6 +106,17 @@ function createVorraum(): Room {
         const titleKey = house ? HOUSES[house.index]?.titleKey : undefined;
         ctx.setNotice(titleKey ? [titleKey, 'vorraum.doorClosed'] : null);
       }
+      // Houses between the camera and the ghost fade out, then fade back in.
+      const hiding = hidingHouses(layout.houses, pos);
+      opacity.forEach((o, i) => {
+        const goal = hiding.includes(i) ? FADE_OPACITY : 1;
+        const next =
+          o +
+          Math.sign(goal - o) * Math.min(Math.abs(goal - o), FADE_SPEED * dt);
+        if (next === o || !garden) return;
+        opacity[i] = next;
+        setHouseOpacity(garden, i, next);
+      });
       ctx.setCameraFocus(pos);
     },
 
@@ -122,6 +138,7 @@ function createVorraum(): Room {
         ghost: { x: pos.x, z: pos.z },
         target,
         nearHouse,
+        houseOpacity: [...opacity],
         houses: layout.houses.map((h) => ({
           title: h.titleKey,
           door: h.door,
