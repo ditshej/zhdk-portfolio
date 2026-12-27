@@ -90,7 +90,11 @@ const projects = new ProjectsOverlay({
   i18n,
   getRoom: () => game.activeRoom,
   onPick: (pick) => game.actions.setPick(pick),
-  onOpen: () => menu.setOpen(false),
+  onOpen: () => {
+    menu.setOpen(false);
+    // Keys held while the overlay opens must not keep walking the ghost.
+    game.actions.releaseAll();
+  },
 });
 
 function syncRoomFromHash(): void {

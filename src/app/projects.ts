@@ -72,11 +72,8 @@ export class ProjectsOverlay {
     if (open) {
       this.card.querySelector<HTMLElement>('button')?.focus();
     } else {
-      // Focus goes back to the game surface, so Enter/Space act as "interact" again.
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && this.o.root.contains(active)) {
-        active.blur();
-      }
+      // Focus returns to the button that opened the overlay.
+      this.button.focus();
     }
   }
 

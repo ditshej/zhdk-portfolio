@@ -768,6 +768,58 @@ test('the Projects overlay: pick a house, the ghost walks to its door; Escape an
     .toBe(2);
 });
 
+test('keys held while the Projects overlay opens do not keep walking the ghost', async ({
+  page,
+}) => {
+  test.skip(
+    !(await hasWebGL(page)),
+    'Browser has no WebGL (headless Firefox in the container)',
+  );
+  await page.goto('/');
+  await fast(page);
+  const start = await state(page);
+  await page.keyboard.down('w');
+  await expect
+    .poll(async () => dist((await state(page)).ghost, start.ghost), {
+      timeout: 10_000,
+    })
+    .toBeGreaterThan(0.5);
+  // Open the overlay with W still held, then keep holding W.
+  await page.evaluate(() =>
+    document
+      .querySelector<HTMLElement>('[data-testid="projects-button"]')
+      ?.click(),
+  );
+  await expect(page.getByTestId('projects-panel')).toBeVisible();
+  await page.keyboard.down('w');
+  // The overlay blocks input, so the ghost must stand still. Compare two
+  // states a few frames apart (poll until frames have passed).
+  const a = (await state(page)).ghost;
+  await expect
+    .poll(async () => dist((await state(page)).ghost, a), { timeout: 2_000 })
+    .toBeLessThan(0.01);
+  await page.keyboard.up('w');
+});
+
+test('after Escape the focus returns to the Projects button (real Tab navigation)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const button = page.getByTestId('projects-button');
+  // Tab until the Projects button has focus.
+  for (let i = 0; i < 10; i++) {
+    if (await button.evaluate((el) => el === document.activeElement)) break;
+    await page.keyboard.press('Tab');
+  }
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
+  const panel = page.getByTestId('projects-panel');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(button).toBeFocused();
+});
+
 test('the Projects overlay is in English with the English locale', async ({
   page,
 }) => {

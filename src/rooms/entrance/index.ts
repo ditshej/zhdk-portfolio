@@ -34,7 +34,6 @@ import {
 } from './scene';
 
 const SPEED = 4; // world units per second
-const REACHED = 0.05;
 const FADE_OPACITY = 0.3; // a house or tree that hides the ghost
 const HOVER = 0.2; // the ghost floats above its shadow
 const BOB = 0.04;
@@ -175,20 +174,6 @@ function createEntrance(): Room {
         if (!want) {
           route = null;
           routeHouse = null;
-        }
-      } else if (target) {
-        const dx = target.x - pos.x;
-        const dz = target.z - pos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist <= Math.max(step, REACHED)) {
-          want = target;
-          ctx.clearTarget();
-          target = null;
-        } else {
-          want = {
-            x: pos.x + (dx / dist) * step,
-            z: pos.z + (dz / dist) * step,
-          };
         }
       }
       if (want) {
