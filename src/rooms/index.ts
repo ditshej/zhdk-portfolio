@@ -7,6 +7,7 @@ import { proto2 } from './proto-2';
 import { proto3 } from './proto-3';
 import { proto4 } from './proto-4';
 import { proto5 } from './proto-5';
+import { gardenRooms } from './garden';
 
 /** New rooms are added here, one line each. The first one is the start room. */
 export function createRoomRegistry(): RoomRegistry {
@@ -21,6 +22,8 @@ export function createRoomRegistry(): RoomRegistry {
       .register(proto3)
       .register(proto4)
       .register(proto5);
+    // DIT-1068: the living room standing in the park.
+    for (const g of gardenRooms) registry.register(g);
   }
   return registry;
 }

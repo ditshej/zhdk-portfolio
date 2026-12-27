@@ -114,7 +114,7 @@ function box(
   return m;
 }
 
-function disc(r: number, color: number, p: Point, y: number): Mesh {
+export function disc(r: number, color: number, p: Point, y: number): Mesh {
   const m = new Mesh(
     shared(`disc:${r}`, () => flat(new CircleGeometry(r, 40))),
     lambert(color),
@@ -125,7 +125,7 @@ function disc(r: number, color: number, p: Point, y: number): Mesh {
 }
 
 /** A path along a polyline: round joints and straight strips (a little higher). */
-function pathLine(line: readonly Point[], width: number): Group {
+export function pathLine(line: readonly Point[], width: number): Group {
   const g = new Group();
   line.forEach((p, i) => {
     g.add(disc(width / 2, PARK.path, p, Y.path));
@@ -150,7 +150,7 @@ function pathLine(line: readonly Point[], width: number): Group {
  * Trees are single groups with shared geometry and their own materials,
  * so each one can be faded on its own.
  */
-function tree(p: Point, round: boolean, index: number): Group {
+export function tree(p: Point, round: boolean, index: number): Group {
   const own = (color: number) => new MeshLambertMaterial({ color });
   const g = new Group();
   const trunk = new Mesh(
@@ -175,7 +175,7 @@ function tree(p: Point, round: boolean, index: number): Group {
 }
 
 /** All bushes in one InstancedMesh. */
-function bushes(points: readonly Point[]): InstancedMesh {
+export function bushes(points: readonly Point[]): InstancedMesh {
   const mesh = new InstancedMesh(
     shared('bush', () => new SphereGeometry(1.14, 10, 6)),
     lambert(PARK.bush),
@@ -267,7 +267,7 @@ function mergeParts(parts: readonly Part[]): BufferGeometry {
  * and two side frames with legs and an armrest. Two merged geometries (wood,
  * metal) and two materials are shared by all benches.
  */
-function bench(p: Point, rotationY: number): Group {
+export function bench(p: Point, rotationY: number): Group {
   const g = new Group();
   g.add(
     new Mesh(
@@ -284,14 +284,14 @@ function bench(p: Point, rotationY: number): Group {
   return g;
 }
 
-function hill(h: Circle): Mesh {
+export function hill(h: Circle): Mesh {
   const m = new Mesh(new SphereGeometry(h.r, 28, 14), lambert(PARK.hill));
   m.scale.y = HILL_HEIGHT_RATIO;
   m.position.set(h.x, 0, h.z);
   return m;
 }
 
-function flowerMeshes(flowers: readonly Flower[]): InstancedMesh[] {
+export function flowerMeshes(flowers: readonly Flower[]): InstancedMesh[] {
   return SPECIES.map((s, i) => {
     const mine = flowers.filter((f) => f.species === i);
     const mesh = new InstancedMesh(
@@ -370,7 +370,7 @@ export function buildPark(layout: ParkLayout): Group {
   return root;
 }
 
-function buildHouse(h: House): Group {
+export function buildHouse(h: House): Group {
   // Houses fade one by one, so their materials are not shared.
   const own = (color: number) => new MeshLambertMaterial({ color });
   const wall = box(
