@@ -16,6 +16,7 @@ type State = {
   shadow: { x: number; y: number; z: number };
   camera: {
     focus: Pt;
+    goal: Pt;
     view: { width: number; height: number };
     overhang: number;
     maxStep: number;
@@ -456,6 +457,19 @@ async function onScreen(page: Page, p: Pt, y: number, margin = 12) {
   );
 }
 
+/** Waits until the camera focus has reached its goal (the app reports both). */
+async function cameraSettled(page: Page, epsilon = 0.02) {
+  await expect
+    .poll(
+      async () => {
+        const c = (await state(page)).camera;
+        return dist(c.focus, c.goal) < epsilon;
+      },
+      { intervals: [150], timeout: 20_000 },
+    )
+    .toBe(true);
+}
+
 const HOUSE_TAP_HEIGHT = 1.3;
 
 /** Waits briefly until a tap has chosen `house`; false when something else took it. */
@@ -487,19 +501,7 @@ async function tapHouseBody(
     ([x, z]) => window.__game?.teleport(x as number, z as number),
     [before.x, before.z],
   );
-  // Let the camera settle on the new spot (it glides) before projecting points to the screen.
-  let last = { x: Infinity, z: Infinity };
-  await expect
-    .poll(
-      async () => {
-        const now = (await state(page)).camera.focus;
-        const same = dist(now, last) < 0.03;
-        last = now;
-        return same;
-      },
-      { intervals: [150], timeout: 10_000 },
-    )
-    .toBe(true);
+  await cameraSettled(page);
   // The view is clamped to the park, so a house at the edge may be cut off:
   // tap the visible points of the house, closest to its centre first.
   for (const t of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
@@ -1002,17 +1004,6 @@ test('walking past house 5 near its door: the camera moves smoothly', async ({
     .poll(async () => (await state(page)).nearHouse, { timeout: 20_000 })
     .toBeNull();
   // The camera blends out over a moment; let it settle, then read the largest step per 1/60 s.
-  let last = { x: Infinity, z: Infinity };
-  await expect
-    .poll(
-      async () => {
-        const now = (await state(page)).camera.focus;
-        const same = dist(now, last) < 0.01;
-        last = now;
-        return same;
-      },
-      { intervals: [200], timeout: 20_000 },
-    )
-    .toBe(true);
+  await cameraSettled(page, 0.01);
   expect((await state(page)).camera.maxStep).toBeLessThan(0.15);
 });

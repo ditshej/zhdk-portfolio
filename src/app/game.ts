@@ -144,6 +144,7 @@ export class Game {
       ...this.room?.debugState?.(),
       camera: {
         focus,
+        goal: this.rig.goal(),
         view: this.view,
         overhang:
           this.cameraBounds === null
