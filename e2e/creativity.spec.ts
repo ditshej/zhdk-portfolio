@@ -31,7 +31,7 @@ async function hold(page: Page, key: string, ms: number) {
 }
 
 for (const n of [1, 2, 3, 4, 5]) {
-  const id = `creativity-p${n}`;
+  const id = `creativity-s${n}`;
   test.describe(id, () => {
     test.beforeEach(async ({ page }) => {
       await page.goto(`/#/${id}`);
@@ -81,20 +81,41 @@ for (const n of [1, 2, 3, 4, 5]) {
       expect((await state(page)).panel).toBeNull();
     });
 
-    test('the door leads back to the entrance garden', async ({ page }) => {
+    test('the door at the bottom leads back to the entrance garden', async ({
+      page,
+    }) => {
       expect((await state(page)).nearItem).toBe('door');
       await page.keyboard.press('Enter');
       await expect.poll(() => state(page).then((s) => s.room)).toBe('entrance');
       expect(page.url()).toContain('#/entrance');
     });
+
+    test('the door at the top of the spiral leads back too', async ({
+      page,
+    }) => {
+      const exit = (await state(page)).items.find((i) => i.id === 'exit');
+      if (!exit) throw new Error('no exit door');
+      await page.evaluate((x) => window.__game?.teleport(x, 0), exit.s);
+      await expect.poll(async () => (await state(page)).nearItem).toBe('exit');
+      await page.keyboard.press('Enter');
+      await expect.poll(() => state(page).then((s) => s.room)).toBe('entrance');
+    });
+
+    test('screenshot', async ({ page }, info) => {
+      // The sphere needs a moment to settle after the first frames (screenshot only).
+      await page.waitForTimeout(500);
+      await page.screenshot({
+        path: `test-results/shots/${id}-${info.project.name}.png`,
+      });
+    });
   });
 }
 
 test('tapping an element makes the ghost walk there', async ({ page }) => {
-  await page.goto('/#/creativity-p1');
+  await page.goto('/#/creativity-s1');
   await expect
     .poll(() => state(page).then((s) => s?.room))
-    .toBe('creativity-p1');
+    .toBe('creativity-s1');
   test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
   await page.evaluate(() => window.__game?.setTimeScale(4));
   const items = (await state(page)).items;
@@ -111,7 +132,7 @@ test('tapping an element makes the ghost walk there', async ({ page }) => {
     .toBe(target.id);
 });
 
-test('house 5 in the entrance garden leads to prototype 1 and the door back to house 5', async ({
+test('house 5 in the entrance garden leads to style 1 and the door back to house 5', async ({
   page,
 }) => {
   await page.goto('/#/entrance');
@@ -134,7 +155,7 @@ test('house 5 in the entrance garden leads to prototype 1 and the door back to h
   await page.keyboard.press('KeyE');
   await expect
     .poll(() => state(page).then((s) => s.room))
-    .toBe('creativity-p1');
+    .toBe('creativity-s1');
   await page.keyboard.press('KeyE');
   await expect.poll(() => state(page).then((s) => s.room)).toBe('entrance');
   const ghost = await page.evaluate(

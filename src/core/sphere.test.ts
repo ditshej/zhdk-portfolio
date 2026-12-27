@@ -100,7 +100,7 @@ describe('layout', () => {
   test('an open path spreads from end to end with a margin', () => {
     expect(spreadPositions(3, OPEN, 1)).toEqual([1, 5, 9]);
   });
-  test('five items, the door first', () => {
+  test('six items: a door at each end, four panels between', () => {
     const items = layoutItems(RING);
     expect(items.map((i) => i.id)).toEqual([
       'door',
@@ -108,9 +108,11 @@ describe('layout', () => {
       'item2',
       'item3',
       'item4',
+      'exit',
     ]);
     expect(items[0]).toMatchObject({ kind: 'door', s: 0 });
-    expect(items.filter((i) => i.kind === 'door')).toHaveLength(1);
+    expect(items.filter((i) => i.kind === 'door')).toHaveLength(2);
+    expect(items.at(-1)).toMatchObject({ id: 'exit', kind: 'door' });
   });
 });
 

@@ -1,4 +1,4 @@
-import { Group, Quaternion, Vector3 } from 'three';
+import { Color, Group, Quaternion, Vector3 } from 'three';
 import type { ActionState, Point } from '../../core/actions';
 import type { Room, RoomContext, RoomModule } from '../../core/room';
 import {
@@ -17,14 +17,14 @@ import { disposeTree } from '../entrance/scene';
 import { createPartyHat } from './hat';
 import {
   buildItems,
-  buildLights,
   buildSphere,
   sphereHides,
   sphereRotation,
   type ItemNode,
 } from './scene';
 import { createSphereUi, type SphereUi } from './ui';
-import { RADIUS, VARIANTS, type Variant } from './variants';
+import { STYLES, type Style } from './styles';
+import { RADIUS, SPIRAL_VARIANT, type Variant } from './variants';
 
 /** The house in the entrance garden whose door leads here (house 5, index 4). */
 const ENTRANCE_HOUSE = 4;
@@ -38,9 +38,9 @@ const itemKeys = (id: string) => ({
   text: `creativity.${id}.text` as TranslationKey,
 });
 
-function createSphereRoom(variant: Variant): Room {
+function createSphereRoom(variant: Variant, style: Style): Room {
   const items = layoutItems(variant.shape, variant.margin);
-  const reach = variant.shape.loop ? 0.15 : 0.4;
+  const reach = 0.4;
   const camera = new Vector3(...variant.pose.position);
   const perspective = variant.pose.fov !== undefined;
   const viewDir = camera
@@ -115,14 +115,20 @@ function createSphereRoom(variant: Variant): Room {
       facing = 1;
       heading = faceForward;
       root = new Group();
-      sphere = buildSphere(variant);
-      nodes = buildItems(variant, items);
+      sphere = buildSphere(variant, style);
+      nodes = buildItems(variant, items, style);
       for (const n of nodes) sphere.add(n.group);
       ghost = createGhost();
       ghost.add(createPartyHat());
+      style.restyle(ghost, 'ghost', {
+        variant,
+        surface: () => RADIUS,
+      });
       ghost.position.set(0, RADIUS + HOVER, 0);
-      root.add(buildLights(), sphere, ghost);
+      root.add(style.lights(), sphere, ghost);
       context.scene.add(root);
+      context.scene.background =
+        style.background === null ? null : new Color(style.background);
       context.setCameraPose(variant.pose);
       ui = createSphereUi(
         context.text,
@@ -238,6 +244,7 @@ function createSphereRoom(variant: Variant): Room {
       ui?.dispose();
       ui = null;
       ctx?.setCameraPose(null);
+      if (ctx) ctx.scene.background = null;
       ctx?.setNotice(null);
       if (root) {
         root.removeFromParent();
@@ -250,7 +257,7 @@ function createSphereRoom(variant: Variant): Room {
 
     debugState() {
       return {
-        variant: variant.id,
+        variant: style.id,
         angle: s,
         ghost: { x: 0, y: ghost?.position.y ?? 0, z: 0 },
         nearItem: near === null ? null : (items[near]?.id ?? null),
@@ -267,8 +274,8 @@ function createSphereRoom(variant: Variant): Room {
   };
 }
 
-export const creativityRooms: readonly RoomModule[] = VARIANTS.map((v) => ({
-  id: v.id,
-  titleKey: v.titleKey,
-  create: () => createSphereRoom(v),
+export const creativityRooms: readonly RoomModule[] = STYLES.map((style) => ({
+  id: style.id,
+  titleKey: style.titleKey,
+  create: () => createSphereRoom(SPIRAL_VARIANT, style),
 }));

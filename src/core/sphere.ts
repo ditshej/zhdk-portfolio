@@ -130,21 +130,28 @@ export function tapOutcome(
 }
 
 export interface SphereItem {
-  /** Stable id: `door` or `item1`..`item4`. */
+  /** Stable id: `door` (start), `item1`..`item4`, `exit` (second door at the end). */
   id: string;
   kind: 'door' | 'panel';
   /** Position on the path. */
   s: number;
 }
 
-export const ITEM_IDS = ['door', 'item1', 'item2', 'item3', 'item4'] as const;
+export const ITEM_IDS = [
+  'door',
+  'item1',
+  'item2',
+  'item3',
+  'item4',
+  'exit',
+] as const;
 
-/** The five placeholder elements; the door comes first, so the walker starts at it. */
+/** The placeholder elements: a door first (the walker starts at it), four panels, a second door last. */
 export function layoutItems(shape: PathShape, margin = 0): SphereItem[] {
   const positions = spreadPositions(ITEM_IDS.length, shape, margin);
   return ITEM_IDS.map((id, i) => ({
     id,
-    kind: id === 'door' ? 'door' : 'panel',
+    kind: id === 'door' || id === 'exit' ? 'door' : 'panel',
     s: positions[i] ?? 0,
   }));
 }

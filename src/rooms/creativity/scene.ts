@@ -1,11 +1,9 @@
 import {
-  AmbientLight,
   BoxGeometry,
   CircleGeometry,
   ConeGeometry,
   CylinderGeometry,
   Curve,
-  DirectionalLight,
   Group,
   Matrix4,
   Mesh,
@@ -18,10 +16,38 @@ import {
   type BufferGeometry,
 } from 'three';
 import type { SphereItem } from '../../core/sphere';
+import type { Style, SurfaceFn } from './styles';
 import { RADIUS, type Variant } from './variants';
 
 const lambert = (color: number) => new MeshLambertMaterial({ color });
 const UP = new Vector3(0, 1, 0);
+
+const surfaces = new Map<string, SurfaceFn>();
+
+/**
+ * Height of the surface in a direction. A style may bump the sphere (clay); the bump
+ * fades out near the path, so the ghost and the elements always stand on the radius.
+ */
+function surfaceOf(variant: Variant, style: Style): SurfaceFn {
+  const known = surfaces.get(style.id);
+  if (known) return known;
+  const bump = style.bump;
+  let fn: SurfaceFn = () => RADIUS;
+  if (bump) {
+    const path = Array.from({ length: 160 }, (_, i) =>
+      variant.local((i / 159) * variant.shape.length),
+    );
+    fn = (d) => {
+      let best = -1;
+      for (const q of path) best = Math.max(best, q.dot(d));
+      const angle = Math.acos(Math.min(1, best));
+      const k = Math.min(1, Math.max(0, (angle - 0.12) / 0.3));
+      return RADIUS + bump(d) * k * k * (3 - 2 * k);
+    };
+  }
+  surfaces.set(style.id, fn);
+  return fn;
+}
 
 /** Local frame at `s`: tangent (walking direction), radial (up) and side. */
 export function frameAt(
@@ -67,13 +93,15 @@ export function sphereHides(
 }
 
 class PathCurve extends Curve<Vector3> {
-  constructor(private readonly variant: Variant) {
+  constructor(
+    private readonly variant: Variant,
+    private readonly surface: SurfaceFn,
+  ) {
     super();
   }
   override getPoint(t: number, target = new Vector3()): Vector3 {
-    return target
-      .copy(this.variant.local(t * this.variant.shape.length))
-      .multiplyScalar(RADIUS + 0.02);
+    target.copy(this.variant.local(t * this.variant.shape.length));
+    return target.multiplyScalar(this.surface(target) + 0.02);
   }
 }
 
@@ -91,13 +119,23 @@ function seeded(seed: number): () => number {
 const DOT_COLORS = [0xffc2b4, 0xffd59a, 0xdcecf8, 0x86c9a6];
 
 /** The sphere with its dots and the path. Rotating this group turns the world under the ghost. */
-export function buildSphere(variant: Variant): Group {
+export function buildSphere(variant: Variant, style: Style): Group {
   const group = new Group();
-  group.add(new Mesh(new SphereGeometry(RADIUS, 56, 40), lambert(0x9cc8e8)));
+  const surface = surfaceOf(variant, style);
+  const ball = new Mesh(new SphereGeometry(RADIUS, 56, 40), lambert(0x9cc8e8));
+  ball.userData['role'] = 'sphere';
+  group.add(ball);
   const tube = new Mesh(
-    new TubeGeometry(new PathCurve(variant), 320, 0.09, 6, variant.shape.loop),
+    new TubeGeometry(
+      new PathCurve(variant, surface),
+      320,
+      0.09,
+      6,
+      variant.shape.loop,
+    ),
     lambert(0xf0e0c8),
   );
+  tube.userData['role'] = 'path';
   group.add(tube);
 
   // Dots show the turning; they keep away from the path.
@@ -122,12 +160,14 @@ export function buildSphere(variant: Variant): Group {
       disc,
       lambert(DOT_COLORS[placed % DOT_COLORS.length] ?? 0xffffff),
     );
+    dot.userData['role'] = 'dot';
     dot.scale.setScalar(size);
-    dot.position.copy(dir).multiplyScalar(RADIUS + 0.012);
+    dot.position.copy(dir).multiplyScalar(surface(dir) + 0.012);
     dot.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), dir);
     group.add(dot);
     placed++;
   }
+  style.restyle(group, 'sphere', { variant, surface });
   return group;
 }
 
@@ -188,29 +228,22 @@ export interface ItemNode {
 export function buildItems(
   variant: Variant,
   items: readonly SphereItem[],
+  style: Style,
 ): ItemNode[] {
+  const surface = surfaceOf(variant, style);
   return items.map((item, i) => {
     const { t, p, n } = frameAt(variant, item.s);
     const group = new Group();
-    group.add(item.kind === 'door' ? doorShape() : itemShape(i));
+    const shape = item.kind === 'door' ? doorShape() : itemShape(i);
+    style.restyle(shape, 'item', { variant, surface });
+    group.add(shape);
     const basis = new Quaternion().setFromRotationMatrix(
       new Matrix4().makeBasis(t, p, n),
     );
-    // 'back': the front (local +z) faces back toward the walker (-t).
-    if (variant.itemFront === 'back')
-      basis.multiply(new Quaternion().setFromAxisAngle(UP, -Math.PI / 2));
     group.quaternion.copy(basis);
-    group.position.copy(p).multiplyScalar(RADIUS);
+    group.position.copy(p).multiplyScalar(surface(p));
     group.userData['pick'] = `item:${i}`;
     group.userData['item'] = item.id;
     return { group, normal: p.clone() };
   });
-}
-
-export function buildLights(): Group {
-  const g = new Group();
-  const sun = new DirectionalLight(0xffffff, 1.2);
-  sun.position.set(-4, 10, 6);
-  g.add(new AmbientLight(0xffffff, 1.6), sun);
-  return g;
 }
