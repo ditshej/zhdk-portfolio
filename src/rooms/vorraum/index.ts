@@ -14,8 +14,10 @@ import {
 import { houseCorners } from '../../core/camera';
 import { followRoute, type RouteProgress } from '../../core/follow';
 import { moveToWorld } from '../../core/iso';
+import { seatPoint, STANDING, stepSit, type SitState } from '../../core/sit';
 import type { Room, RoomContext, RoomModule } from '../../core/room';
 import { FLOWER_SEED, HOUSES, PARK } from './config';
+import { createAmbient, prefersReducedMotion, type Ambient } from './ambient';
 import { createGhost } from './ghost';
 import {
   hidingHouses,
@@ -23,6 +25,7 @@ import {
   hidingTrees,
 } from '../../core/occlusion';
 import {
+  BENCH_SEAT_HEIGHT,
   buildPark,
   createShadow,
   disposeTree,
@@ -43,6 +46,8 @@ const SHADOW_RADIUS = 0.55;
 const KEEP_REACH = 4;
 const PARK_EDGE_MARGIN = 1.4; // bush ring (0.3) plus the bush radius, plus a little
 const FADE_SPEED = 5; // opacity change per second
+const SIT_SPEED = 3; // blend per second between standing and sitting
+const SIT_SQUASH = 0.88; // the seated ghost is a little lower
 const TURN = 14; // how fast the ghost turns to its walking direction
 
 function createVorraum(): Room {
@@ -64,6 +69,12 @@ function createVorraum(): Room {
   let routeHouse: number | null = null;
   let progress: RouteProgress = { index: 0 };
   let time = 0;
+  let ambient: Ambient | null = null;
+  let motionQuery: MediaQueryList | null = null;
+  let sit: SitState = STANDING;
+  let sitBlend = 0; // 0 = standing, 1 = seated
+  let lastBench: (typeof PARK.benches)[number] | null = null;
+  const onMotionChange = () => ambient?.setEnabled(!prefersReducedMotion());
   let ghostY = 0;
   const opacity = layout.houses.map(() => 1);
   const treeOpacity = layout.trees.map(() => 1);
@@ -79,8 +90,17 @@ function createVorraum(): Room {
       postOpacity.fill(1);
       route = null;
       routeHouse = null;
+      sit = STANDING;
+      sitBlend = 0;
+      lastBench = null;
       heading = layout.gate.rotationY;
       garden = buildPark(layout);
+      ambient = createAmbient(layout, garden);
+      garden.add(ambient.group);
+      ambient.setEnabled(!prefersReducedMotion());
+      motionQuery =
+        window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
+      motionQuery?.addEventListener('change', onMotionChange);
       const title = (house: number) =>
         context.text(HOUSES[house]?.titleKey ?? 'room.vorraum.title');
       signposts = buildSignposts(layout.signposts, title);
@@ -176,18 +196,52 @@ function createVorraum(): Room {
         pos = next;
       }
 
+      // Standing still at a bench sits down; the next input stands up again.
+      const input =
+        want !== null ||
+        route !== null ||
+        actions.target !== null ||
+        actions.pick !== null ||
+        actions.interact ||
+        actions.cancel;
+      sit = stepSit(sit, input, pos, PARK.benches, dt);
+      const sitGoal = sit.seated ? 1 : 0;
+      sitBlend +=
+        Math.sign(sitGoal - sitBlend) *
+        Math.min(Math.abs(sitGoal - sitBlend), SIT_SPEED * dt);
+      const bench = sit.bench !== null ? PARK.benches[sit.bench] : undefined;
+      if (bench && sit.seated) lastBench = bench;
+
       // On a hill the ghost and its shadow follow the dome surface.
       ghostY =
         groundHeightAround(layout, pos, WALKER_RADIUS) +
         HOVER +
         BOB * Math.sin(time * 4);
-      ghost.position.set(pos.x, ghostY, pos.z);
+      let shownX = pos.x;
+      let shownZ = pos.z;
+      let shownHeading = heading;
+      if (lastBench && sitBlend > 0) {
+        const seat = seatPoint(lastBench);
+        const k = sitBlend * sitBlend * (3 - 2 * sitBlend);
+        shownX += (seat.x - pos.x) * k;
+        shownZ += (seat.z - pos.z) * k;
+        ghostY += (BENCH_SEAT_HEIGHT - ghostY) * k;
+        shownHeading +=
+          Math.atan2(
+            Math.sin(lastBench.rotationY - heading),
+            Math.cos(lastBench.rotationY - heading),
+          ) * k;
+        ghost.scale.y = 1 - (1 - SIT_SQUASH) * k;
+      } else {
+        ghost.scale.y = 1;
+      }
+      ghost.position.set(shownX, ghostY, shownZ);
       shadow.position.set(
-        pos.x,
+        shownX,
         SHADOW_Y + groundHeightAround(layout, pos, SHADOW_RADIUS),
-        pos.z,
+        shownZ,
       );
-      ghost.rotation.y = heading;
+      ghost.rotation.y = shownHeading;
       const goal = route ? (route[route.length - 1] ?? null) : target;
       marker.visible = goal !== null;
       if (goal) marker.position.set(goal.x, 0.06, goal.z);
@@ -224,6 +278,7 @@ function createVorraum(): Room {
       fade(opacity, hidingHouses(layout.houses, pos), setHouseOpacity);
       fade(treeOpacity, hidingTrees(layout.trees, pos), setTreeOpacity);
       fade(postOpacity, hidingSignposts(postCenters, pos), setSignpostOpacity);
+      ambient?.update(time);
       ctx.setCameraFocus(pos);
     },
 
@@ -247,6 +302,9 @@ function createVorraum(): Room {
         disposeTree(o);
       }
       ctx?.setNotice(null);
+      motionQuery?.removeEventListener('change', onMotionChange);
+      motionQuery = null;
+      ambient = null;
       stopLocale?.();
       stopLocale = null;
       signposts = null;
@@ -271,6 +329,9 @@ function createVorraum(): Room {
         treeOpacity: [...treeOpacity],
         postOpacity: [...postOpacity],
         routeHouse,
+        ambient: ambient?.enabled ?? false,
+        seated: sit.seated,
+        benches: PARK.benches.map((b) => ({ x: b.at.x, z: b.at.z })),
         signLabels: signposts?.labels() ?? [],
         signposts: layout.signposts.map((p) => ({
           at: p.at,
