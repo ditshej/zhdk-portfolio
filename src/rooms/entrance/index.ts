@@ -52,7 +52,7 @@ const SIT_SPEED = 3; // blend per second between standing and sitting
 const SIT_SQUASH = 0.88; // the seated ghost is a little lower
 const TURN = 14; // how fast the ghost turns to its walking direction
 
-function createVorraum(): Room {
+function createEntrance(): Room {
   const layout = layoutPark(PARK, HOUSES, FLOWER_SEED);
   let ctx: RoomContext | null = null;
   let garden: Group | null = null;
@@ -105,7 +105,7 @@ function createVorraum(): Room {
         window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
       motionQuery?.addEventListener('change', onMotionChange);
       const title = (house: number) =>
-        context.text(HOUSES[house]?.titleKey ?? 'room.vorraum.title');
+        context.text(HOUSES[house]?.titleKey ?? 'room.entrance.title');
       signposts = buildSignposts(layout.signposts, title);
       garden.add(signposts.group);
       applyShadowFlags(garden);
@@ -262,7 +262,7 @@ function createVorraum(): Room {
       if (index !== nearHouse) {
         nearHouse = index;
         const titleKey = house ? HOUSES[house.index]?.titleKey : undefined;
-        ctx.setNotice(titleKey ? [titleKey, 'vorraum.doorClosed'] : null);
+        ctx.setNotice(titleKey ? [titleKey, 'entrance.doorClosed'] : null);
       }
       // A house close to the ghost stays fully in view, even past the park edge.
       const close = doorNear(layout, pos, KEEP_REACH);
@@ -373,8 +373,8 @@ function createVorraum(): Room {
   };
 }
 
-export const vorraum: RoomModule = {
-  id: 'vorraum',
-  titleKey: 'room.vorraum.title',
-  create: createVorraum,
+export const entrance: RoomModule = {
+  id: 'entrance',
+  titleKey: 'room.entrance.title',
+  create: createEntrance,
 };

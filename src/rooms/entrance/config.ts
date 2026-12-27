@@ -1,7 +1,7 @@
 import type { HouseInput, ParkPlan } from '../../core/garden';
 import type { TranslationKey } from '../../i18n';
 
-export interface VorraumHouse extends HouseInput {
+export interface EntranceHouse extends HouseInput {
   titleKey: TranslationKey;
 }
 
@@ -11,7 +11,7 @@ export interface VorraumHouse extends HouseInput {
  * (`anchor` = control point of `PARK.path`, `angle` in degrees, `distance`).
  * `targetRoom` stays empty until the project rooms exist; the door then stays closed.
  */
-export const HOUSES: readonly VorraumHouse[] = [
+export const HOUSES: readonly EntranceHouse[] = [
   {
     titleKey: 'house.project1.title',
     spot: { anchor: 1, angle: 100, distance: 6 },

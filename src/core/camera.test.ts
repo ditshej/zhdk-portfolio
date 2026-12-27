@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from './actions';
-import { FLOWER_SEED, HOUSES, PARK } from '../rooms/vorraum/config';
+import { FLOWER_SEED, HOUSES, PARK } from '../rooms/entrance/config';
 import { layoutPark } from './garden';
 import {
   EDGE_SLACK,

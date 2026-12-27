@@ -46,14 +46,14 @@ The first real room of the portfolio game: an open inner garden as the entrance 
 
 ## Decided
 
-- **Tech:** room module `src/rooms/vorraum/` on the foundation (Three.js, TypeScript, iso camera, actions instead of keys).
+- **Tech:** room module `src/rooms/entrance/` on the foundation (Three.js, TypeScript, iso camera, actions instead of keys).
 - **Look:** pastel 3g per `docs/element-library.md` (doors petrol, accents coral, plants `#86c9a6`, floors cream/sand).
 - **Layout (changed 2026-12-27, DIT-1041/DIT-1042: park instead of ring garden, variant C):**
   - A landscape park inside a round ring of bushes, with a glass door in a gap of the ring at the front.
   - A winding main path leads from the glass door through the park. A branch path leaves it for every house door.
   - Pond, hills, groups of trees and benches between the paths; flowers in patches.
   - No flowers on paths, pond, hills, houses or trees, and no two flowers overlap (otherwise flat shapes at the same height flicker, z-fighting). Flat layers lie at fixed, different heights.
-- **Start room:** the Vorraum becomes the start room. It is "temporary": content and houses can change later.
+- **Start room:** the entrance garden becomes the start room. It is "temporary": content and houses can change later.
 - **Languages DE/EN:** all texts (room title, house names, hints) are translation keys.
 - **Devices:** desktop (keyboard, click) and phone (tap).
 - **Character:** the ghost (replaces the placeholder cube of the foundation). Camera, controls and doors follow it.
@@ -75,11 +75,11 @@ The first real room of the portfolio game: an open inner garden as the entrance 
 
 - Unit tests (Vitest) for the layout computation: no two houses overlap; every door faces its branch path; the entrance is at the front; no two flowers overlap and none lies on a path, pond, hill, house or tree.
 - A configuration with 5 houses gives 5 branch paths; one more entry gives a 6th house with path and door without any other code change.
-- Playwright: the Vorraum is the start room; the ghost starts on the entrance path behind the glass door; the character reaches a house door by keyboard and by click/tap; at the door the hint with house name and "Bald geöffnet" appears, the door stays closed and the room does not change; when the ghost walks away, the hint disappears.
+- Playwright: the entrance garden is the start room; the ghost starts on the entrance path behind the glass door; the character reaches a house door by keyboard and by click/tap; at the door the hint with house name and "Bald geöffnet" appears, the door stays closed and the room does not change; when the ghost walks away, the hint disappears.
 - DE/EN: all new texts in both languages (type check).
 - CI job `quality` green; the coverage gate also covers the new layout logic in `src/core` (or a folder tested the same way).
 
 ## Tasks
 
-- One task for Gimli: Vorraum module with layout logic, configuration, tests, DE/EN, one pull request.
+- One task for Gimli: entrance module with layout logic, configuration, tests, DE/EN, one pull request.
 - If it gets too large (> about 300 lines): first layout logic + tests, then rendering. A large pull request also gets a review by Elrond.
