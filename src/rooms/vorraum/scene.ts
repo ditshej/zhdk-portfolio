@@ -508,15 +508,15 @@ export function createShadow(): Mesh {
 /** The sun with a tight, static shadow camera (shadows are off until `setSunShadows`). */
 export function sun(): DirectionalLight {
   const light = new DirectionalLight(PARK.light, SUN.intensity);
-  light.position.set(...SUN.position);
+  light.position.set(...SUN.direction).setLength(SUN.distance);
   const r = SUN.shadowRadius;
   const cam = light.shadow.camera;
   cam.left = -r;
   cam.right = r;
   cam.top = r;
   cam.bottom = -r;
-  cam.near = 1;
-  cam.far = 40;
+  cam.near = SUN.near;
+  cam.far = SUN.far;
   light.shadow.mapSize.set(SUN.mapSize, SUN.mapSize);
   light.shadow.bias = SUN.bias;
   light.shadow.normalBias = SUN.normalBias;

@@ -4,11 +4,15 @@
  */
 /** The sun and its shadows: one place for direction, strength and the shadow map. */
 export const SUN = {
-  /** Light position (it shines at the origin); also the shadow camera direction. */
-  position: [-4, 10, 6],
+  /** Direction towards the sun (normalised in `scene.ts`); also the shadow camera direction. */
+  direction: [-4, 10, 6],
+  /** Distance of the light from the origin: far enough that the whole park lies in front of `near`. */
+  distance: 40,
+  near: 1,
+  far: 90,
   intensity: 1.2,
   /** 0 = no shadow, 1 = the sun's light is fully missing in shadow. */
-  shadowStrength: 0.55,
+  shadowStrength: 0.65,
   /** Half width of the square shadow camera: just a little more than the park. */
   shadowRadius: 25,
   mapSize: 2048,
