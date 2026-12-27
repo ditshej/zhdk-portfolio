@@ -2,10 +2,13 @@ import { RoomRegistry } from '../core/registry';
 import { testA } from './test-a';
 import { testB } from './test-b';
 import { entrance } from './entrance';
+import { creativityRooms } from './creativity';
 
 /** New rooms are added here, one line each. The first one is the start room. */
 export function createRoomRegistry(): RoomRegistry {
   const registry = new RoomRegistry().register(entrance);
+  // Prototype branch only: the five sphere variants (never merged to main).
+  for (const room of creativityRooms) registry.register(room);
   // Test rooms exist only in dev and the e2e build, never for visitors.
   if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
     registry.register(testA).register(testB);

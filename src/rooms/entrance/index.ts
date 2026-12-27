@@ -12,6 +12,7 @@ import {
   routeToHouse,
 } from '../../core/garden';
 import { houseCorners } from '../../core/camera';
+import { takeArrival } from '../../core/sphere';
 import { followRoute, type RouteProgress } from '../../core/follow';
 import { moveToWorld } from '../../core/iso';
 import { seatPoint, STANDING, stepSit, type SitState } from '../../core/sit';
@@ -87,7 +88,11 @@ function createEntrance(): Room {
   return {
     mount(context) {
       ctx = context;
-      pos = layout.start;
+      // Coming back from a room: stand at the door of its house.
+      const arrival = takeArrival();
+      const arrivalHouse =
+        arrival === null ? undefined : layout.houses[arrival];
+      pos = arrivalHouse?.approach ?? layout.start;
       opacity.fill(1);
       treeOpacity.fill(1);
       postOpacity.fill(1);
@@ -96,7 +101,12 @@ function createEntrance(): Room {
       sit = STANDING;
       sitBlend = 0;
       lastBench = null;
-      heading = layout.gate.rotationY;
+      heading = arrivalHouse
+        ? Math.atan2(
+            -Math.cos(arrivalHouse.angle),
+            -Math.sin(arrivalHouse.angle),
+          )
+        : layout.gate.rotationY;
       garden = buildPark(layout);
       ambient = createAmbient(layout, garden);
       garden.add(ambient.group);
@@ -256,13 +266,25 @@ function createEntrance(): Room {
       marker.visible = goal !== null;
       if (goal) marker.position.set(goal.x, 0.06, goal.z);
 
+      // Interact at an open door: enter the room behind it.
+      if (actions.interact) {
+        const at = doorNear(layout, pos);
+        if (at?.targetRoom) ctx.goToRoom(at.targetRoom);
+      }
       // Door hint: shown only while the ghost stands at a door. The door stays closed.
       const house = doorNear(layout, pos);
       const index = house?.index ?? null;
       if (index !== nearHouse) {
         nearHouse = index;
         const titleKey = house ? HOUSES[house.index]?.titleKey : undefined;
-        ctx.setNotice(titleKey ? [titleKey, 'entrance.doorClosed'] : null);
+        ctx.setNotice(
+          titleKey
+            ? [
+                titleKey,
+                house?.targetRoom ? 'entrance.doorOpen' : 'entrance.doorClosed',
+              ]
+            : null,
+        );
       }
       // A house close to the ghost stays fully in view, even past the park edge.
       const close = doorNear(layout, pos, KEEP_REACH);

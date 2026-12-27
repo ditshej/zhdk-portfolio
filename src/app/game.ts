@@ -1,5 +1,6 @@
 import {
   OrthographicCamera,
+  PerspectiveCamera,
   PCFSoftShadowMap,
   Material,
   Mesh,
@@ -14,7 +15,7 @@ import {
 import { ActionTracker, type Point } from '../core/actions';
 import type { I18n, TranslationKey } from '../i18n';
 import type { RoomRegistry } from '../core/registry';
-import type { Room, RoomModule } from '../core/room';
+import type { CameraPose, Room, RoomModule } from '../core/room';
 import { CAMERA_OFFSET } from '../core/occlusion';
 import { clampFocus, parkOverhang, viewSize, type View } from '../core/camera';
 
@@ -27,6 +28,10 @@ export class Game {
   private readonly renderer: WebGLRenderer | null;
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+  private readonly perspective = new PerspectiveCamera(50, 1, 0.1, 200);
+  private pose: CameraPose | null = null;
+  /** Set by the entry: leads to another room (changes the URL). */
+  onNavigate: (id: string) => void = () => {};
   private readonly raycaster = new Raycaster();
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
   private room: Room | null = null;
@@ -90,6 +95,8 @@ export class Game {
     this.wanted = { x: 0, z: 0 };
     this.cameraBounds = null;
     this.cameraKeep = [];
+    this.pose = null;
+    this.resize();
     this.room = next.create();
     this.roomModule = next;
     this.room.mount({
@@ -109,6 +116,12 @@ export class Game {
         this.updateFocusGoal();
       },
       setNotice: (keys) => this.onNotice(keys),
+      setCameraPose: (pose) => {
+        this.pose = pose;
+        this.resize();
+      },
+      holdAction: (action, on) => this.actions.hold(action, on),
+      goToRoom: (id) => this.onNavigate(id),
       text: (key) => this.i18n?.t(key) ?? key,
       onLocale: (listener) => this.i18n?.subscribe(listener) ?? (() => {}),
     });
@@ -174,7 +187,7 @@ export class Game {
         this.focus.lerp(this.focusGoal, 1 - Math.exp(-8 * stepDt));
       }
       this.placeCamera();
-      this.renderer?.render(this.scene, this.camera);
+      this.renderer?.render(this.scene, this.active);
       this.frame = requestAnimationFrame(loop);
     };
     this.frame = requestAnimationFrame(loop);
@@ -190,7 +203,7 @@ export class Game {
 
   /** Screen position of a world point (`y` = height, 0 = floor) in client pixels (for tests). */
   project(x: number, z: number, y = 0): { x: number; y: number } {
-    const v = new Vector3(x, y, z).project(this.camera);
+    const v = new Vector3(x, y, z).project(this.active);
     const rect = this.canvas?.getBoundingClientRect();
     const left = rect?.left ?? 0;
     const top = rect?.top ?? 0;
@@ -214,7 +227,19 @@ export class Game {
     this.focusGoal.set(p.x, 0, p.z);
   }
 
+  private get active(): OrthographicCamera | PerspectiveCamera {
+    return this.pose?.fov ? this.perspective : this.camera;
+  }
+
   private placeCamera(): void {
+    const pose = this.pose;
+    if (pose) {
+      const cam = this.active;
+      cam.position.set(...pose.position);
+      cam.lookAt(...pose.target);
+      cam.updateMatrixWorld();
+      return;
+    }
     const f = this.focus;
     this.camera.position.set(
       f.x + CAMERA_OFFSET.x,
@@ -229,6 +254,28 @@ export class Game {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.view = viewSize(w / h);
+    const pose = this.pose;
+    if (pose) {
+      const aspect = w / h;
+      if (pose.fov) {
+        // The fov holds along the shorter screen side.
+        const half = Math.tan((pose.fov * Math.PI) / 360);
+        this.perspective.fov =
+          (2 * Math.atan(aspect >= 1 ? half : half / aspect) * 180) / Math.PI;
+        this.perspective.aspect = aspect;
+        this.perspective.updateProjectionMatrix();
+      } else {
+        const halfW = (aspect >= 1 ? pose.span * aspect : pose.span) / 2;
+        const halfH = (aspect >= 1 ? pose.span : pose.span / aspect) / 2;
+        this.camera.left = -halfW;
+        this.camera.right = halfW;
+        this.camera.top = halfH;
+        this.camera.bottom = -halfH;
+        this.camera.updateProjectionMatrix();
+      }
+      this.renderer?.setSize(w, h);
+      return;
+    }
     const { width, height } = this.view;
     this.camera.left = -width / 2;
     this.camera.right = width / 2;
@@ -245,7 +292,7 @@ export class Game {
       ((event.clientX - rect.left) / rect.width) * 2 - 1,
       -((event.clientY - rect.top) / rect.height) * 2 + 1,
     );
-    this.raycaster.setFromCamera(ndc, this.camera);
+    this.raycaster.setFromCamera(ndc, this.active);
     // A tap on a pickable object (house, sign) carries its id; the room decides what it means.
     const pickables: Object3D[] = [];
     this.scene.traverse((o) => {
@@ -261,7 +308,9 @@ export class Game {
       }
     }
     const hit = this.raycaster.ray.intersectPlane(this.ground, new Vector3());
+    // A tilted camera may look past the ground; a tap on an object still counts.
     if (hit) this.actions.setTarget({ x: hit.x, z: hit.z }, pick);
+    else if (pick) this.actions.setTarget({ x: 0, z: 0 }, pick);
   };
 }
 

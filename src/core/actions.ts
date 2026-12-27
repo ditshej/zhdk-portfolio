@@ -65,6 +65,13 @@ export class ActionTracker {
     if (action) this.held.delete(action);
   }
 
+  /** Holds or releases a movement action from an on-screen button. */
+  hold(action: Action, on: boolean): void {
+    if (action === 'interact' || action === 'cancel') return;
+    if (on) this.held.add(action);
+    else this.held.delete(action);
+  }
+
   /** Releases all held actions, e.g. when the window loses focus. */
   releaseAll(): void {
     this.held.clear();

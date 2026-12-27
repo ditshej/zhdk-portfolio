@@ -23,4 +23,27 @@ export const de: Messages = {
   'hud.hint':
     'Bewegen: WASD oder Pfeiltasten · Tippen/Klicken auf den Boden: Ziel',
   'hud.hintTouch': 'Tippe auf den Boden, um zu laufen',
+  'room.creativity-p1.title': 'Creativity 1: Rad',
+  'room.creativity-p2.title': 'Creativity 2: Horizont',
+  'room.creativity-p3.title': 'Creativity 3: Globus',
+  'room.creativity-p4.title': 'Creativity 4: Spirale',
+  'room.creativity-p5.title': 'Creativity 5: Iso',
+  'entrance.doorOpen': 'E drücken oder tippen zum Eintreten',
+  'creativity.door.title': 'Tür zum Vorraum',
+  'creativity.item1.title': 'Farbtopf',
+  'creativity.item1.text':
+    'Eine erfundene Notiz: Hier werden Farben gemischt. Der echte Inhalt folgt später.',
+  'creativity.item2.title': 'Papierschiff',
+  'creativity.item2.text':
+    'Eine erfundene Notiz über Falten, Schwimmen und neu Versuchen. Der echte Inhalt folgt später.',
+  'creativity.item3.title': 'Kleine Lampe',
+  'creativity.item3.text':
+    'Eine erfundene Notiz über Ideen, die spät abends angehen. Der echte Inhalt folgt später.',
+  'creativity.item4.title': 'Wackliger Turm',
+  'creativity.item4.text':
+    'Eine erfundene Notiz über Dinge bauen, die umfallen dürfen. Der echte Inhalt folgt später.',
+  'creativity.close': 'Schliessen',
+  'creativity.walkLeft': 'Zurück laufen',
+  'creativity.walkRight': 'Vorwärts laufen',
+  'creativity.hintOpen': 'E / Enter / Leertaste oder tippen zum Öffnen',
 };

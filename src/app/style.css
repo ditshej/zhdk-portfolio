@@ -164,3 +164,46 @@ canvas {
 .door-hint[hidden] {
   display: none;
 }
+
+/* Sphere room (prototypes): walk buttons below the ghost and the placeholder panel. */
+.sphere-walk {
+  position: fixed;
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 4.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 1.5rem;
+  z-index: 5;
+}
+
+.sphere-btn {
+  min-width: 64px;
+  min-height: 64px;
+  font-size: 1.5rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sphere-panel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  width: min(90%, 26rem);
+  padding: 1.25rem;
+  border: 2px solid var(--petrol);
+  border-radius: 1rem;
+  background: var(--panel);
+  text-align: center;
+}
+
+.sphere-panel[hidden] {
+  display: none;
+}
+
+.sphere-panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}

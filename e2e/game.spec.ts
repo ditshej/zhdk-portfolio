@@ -52,7 +52,14 @@ test('menu works with the keyboard and Escape closes it', async ({ page }) => {
   await page.getByTestId('menu-button').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('menu-panel')).toBeVisible();
-  await page.keyboard.press('Tab');
+  // Tab until the test-a entry has focus (the prototype branch lists more rooms before it).
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press('Tab');
+    const id = await page.evaluate(
+      () => document.activeElement?.getAttribute('data-room-id') ?? null,
+    );
+    if (id === 'test-a') break;
+  }
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/test-a$/);
   await expect(page.getByTestId('menu-panel')).toBeHidden();

@@ -76,6 +76,9 @@ function syncRoomFromHash(): void {
 
 window.addEventListener('hashchange', syncRoomFromHash);
 game.onNotice = (keys) => menu.setNotice(keys);
+game.onNavigate = (id) => {
+  window.location.hash = hashForRoom(id);
+};
 bindKeyboard(game.actions, () => menu.isOpen);
 syncRoomFromHash();
 game.start();

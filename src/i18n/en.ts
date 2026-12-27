@@ -20,4 +20,27 @@ export const en = {
   'entrance.doorClosed': 'Opening soon',
   'hud.hint': 'Move: WASD or arrow keys · Tap/click the floor: set target',
   'hud.hintTouch': 'Tap the floor to walk',
+  'room.creativity-p1.title': 'Creativity 1: Wheel',
+  'room.creativity-p2.title': 'Creativity 2: Horizon',
+  'room.creativity-p3.title': 'Creativity 3: Globe',
+  'room.creativity-p4.title': 'Creativity 4: Spiral',
+  'room.creativity-p5.title': 'Creativity 5: Iso',
+  'entrance.doorOpen': 'Press E or tap to enter',
+  'creativity.door.title': 'Door to the entrance garden',
+  'creativity.item1.title': 'Paint pot',
+  'creativity.item1.text':
+    'A made-up note: this is where colours get mixed. Real content follows later.',
+  'creativity.item2.title': 'Paper boat',
+  'creativity.item2.text':
+    'A made-up note about folding, floating and trying again. Real content follows later.',
+  'creativity.item3.title': 'Little lamp',
+  'creativity.item3.text':
+    'A made-up note about ideas that switch on late at night. Real content follows later.',
+  'creativity.item4.title': 'Wobbly tower',
+  'creativity.item4.text':
+    'A made-up note about building things that may fall over. Real content follows later.',
+  'creativity.close': 'Close',
+  'creativity.walkLeft': 'Walk back',
+  'creativity.walkRight': 'Walk forward',
+  'creativity.hintOpen': 'E / Enter / Space or tap to open',
 };
