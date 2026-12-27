@@ -83,3 +83,88 @@ The first real room of the portfolio game: an open inner garden as the entrance 
 
 - One task for Gimli: entrance module with layout logic, configuration, tests, DE/EN, one pull request.
 - If it gets too large (> about 300 lines): first layout logic + tests, then rendering. A large pull request also gets a review by Elrond.
+
+---
+
+# Feature plan: project room "hub.optcg.ch"
+
+Status: **accepted** (owner, 2026-12-27, DIT-1061).
+
+## Goal
+
+The first project room of the portfolio game. It shows the project hub.optcg.ch. The visitor enters it through the door of **house no. 2** in the entrance garden (`entrance`).
+
+## Decided
+
+- **Look:** in the style of hub.optcg.ch, manga screentone shading. Everything black and white; only the spots that can be looked at and the straw hat are in colour.
+- **Room design:** a card club: wooden floor, 5 tables with players, counter with a barkeeper, wanted posters on the wall, barrels, a ship's wheel. Spots: wanted-poster board (red), terminal at the counter (yellow), chest at the exit (blue).
+- **Game mode:** 2D pixel game, top-down view, the visitor walks around. Reminds of card-game titles on the Game Boy Color (genre only, no recreation).
+- **Controls:** WASD moves; E/Enter/Space interacts; C/Escape cancels (closes text box or card); click/tap: the character walks there (desktop and phone). Click/tap on a spot or a person: the character walks there and interacts.
+- **Character:** the ghost wears a **coloured** straw hat in this room (own pixel art).
+- **Tech:** room module `src/rooms/hub-optcg/` on the existing core (Three.js, actions instead of keys). The room is a tile grid (16 px tiles). Pixel textures with sharp pixels (nearest filter). No second framework. Orthographic top-down camera. Pure logic (grid, path finding, camera bounds, interaction) in `src/core/` with unit tests.
+- **Languages:** all texts are translation keys (EN/DE).
+- **Rights:** own characters and own pixel art. No recreation of an existing game, no protected One Piece graphics or logos (the repository is public). The One Piece reference comes only from own, generic motifs (straw hat, barrel, treasure chest, ship's wheel, wanted-poster shape).
+- **Content:** placeholders for now. 3 coloured spots: red "Project" (description, role), yellow "Features", blue "Live link".
+
+## Display: handheld screen
+
+- View like a handheld screen: 160×144 game pixels (10×9 tiles of 16 px), scaled up by an integer factor, sharp pixels. The rest of the window: a calm border.
+- 4 grey tones plus screentone for shadows. In colour: only the 3 spots and the straw hat.
+- The camera follows the character and stops at the room edge.
+- Text box at the bottom with a double frame and a pixel font (own pixel font or a free font with a suitable licence; licence in the repository).
+
+## Exit
+
+- A door at the bottom of the room. When the character walks into it, the game switches to the entrance garden; the ghost stands in front of the door of house no. 2.
+- Also a menu entry "Back to the entrance garden" / "Zurück zum Vorraum" with the same result.
+- C/Escape only closes the text box or card; it does not leave the room.
+
+## People at the tables
+
+- Players at the tables are obstacles. With E/Enter/Space (character stands next to the person and faces them) or tap, the person says a short placeholder sentence in the text box. Every person has their own sentence.
+- The barkeeper behind the counter also says a sentence.
+
+## Coloured spots
+
+- Interaction with a spot: first a sentence in the text box, then a large card opens over the picture: title, picture placeholder, text. The blue card has a link to https://hub.optcg.ch (new tab).
+- C/Escape, a close button or a tap next to the card closes it. Then the visitor can walk on.
+- While a text box or card is open, the character does not move.
+
+## Acceptance criteria (checked automatically)
+
+Unit tests (Vitest, gate 80 % in `src/core`):
+
+1. Path finding on the grid avoids tables, counter, barrels and walls; an unreachable target gives the nearest free point.
+2. The camera view of 10×9 tiles stays inside the room bounds.
+3. Interaction finds the person or spot in front of the character (facing direction), otherwise nothing.
+4. Every person and every spot has a text key in `en.ts` and `de.ts`.
+
+Browser tests (Playwright, all projects; canvas tests skipped in headless Firefox):
+
+5. In the entrance garden, the door of house no. 2 leads to `#/hub-optcg`; the other houses stay "Opening soon".
+6. The projects list with house no. 2 leads the ghost to the door and into the room.
+7. In the room: WASD moves the character in 4 directions; a tap on the floor makes it walk there (`state()` shows the position).
+8. Players and barkeeper: E in front of the person opens the text box with their sentence; Escape closes it.
+9. Each of the 3 spots: interaction shows the text box, then the card; the blue card contains the link `https://hub.optcg.ch` with `target="_blank"` and `rel="noopener"`; Escape closes the card.
+10. While a text box or card is open, WASD does not move the character.
+11. The exit door and the menu entry both lead to `#/entrance`, with the ghost in front of house no. 2.
+12. Switching EN/DE changes text box, card and menu entry.
+13. Direct load of `#/hub-optcg` and reload work.
+14. The canvas is an integer multiple of 160×144 and the picture is sharp (`image-rendering: pixelated` or equivalent); screenshots desktop and phone on the task.
+15. No console errors.
+
+## Tasks (Gimli, one pull request each, in order)
+
+Base: pull request #23 (DIT-1058: projects list, path finding, camera). Task A waits for its merge.
+
+- **A – door and room frame:** a house door with a target room opens the room; return to the house door; menu entry "Back to the entrance garden". Room `hub-optcg` as a tile grid with walls and exit door, pixel camera 160×144, character with straw hat, WASD and tap with grid path finding. Criteria 1, 2, 5, 6, 7, 11, 13, 14, 15.
+- **B – card club and people:** pixel art of the furniture with screentone (tables, players, counter, barkeeper, barrels, ship's wheel, wanted posters), text box with pixel font, conversations with players and barkeeper. Criteria 3, 4, 8, 10, 12. Waits for A.
+- **C – coloured spots:** the 3 spots with text box and large card, link to hub.optcg.ch, placeholder texts EN/DE. Criteria 4, 9, 10, 12. Waits for B.
+
+## Non-goals
+
+- A playable card game.
+- Further project rooms (the other houses stay closed).
+- Real content (comes later and only replaces texts and pictures).
+- Music and sound.
+- Deploy to the server.
