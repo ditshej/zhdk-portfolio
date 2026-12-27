@@ -1,6 +1,7 @@
 import {
   AmbientLight,
   BoxGeometry,
+  CanvasTexture,
   CircleGeometry,
   ConeGeometry,
   CylinderGeometry,
@@ -44,7 +45,11 @@ const Y = {
   pathStrip: 0.022,
   pondWater: 0.03,
   flower: 0.05,
+  /** Above every flower (0.05 + 0.0004 per flower of one species) and below the hovering ghost. */
+  shadow: 0.12,
 } as const;
+/** Height of the ghost's shadow; the ghost hovers above it. */
+export const SHADOW_Y = Y.shadow;
 /** Flowers never overlap; this tiny offset per flower is a second safety net. */
 const FLOWER_LIFT = 0.0004;
 
@@ -58,6 +63,7 @@ const SPECIES = [
 export const FLOWER_SPECIES = SPECIES.length;
 
 const houseName = (index: number) => `house-${index}`;
+const treeName = (index: number) => `tree-${index}`;
 
 const materials = new Map<number, MeshLambertMaterial>();
 const geometries = new Map<string, BufferGeometry>();
@@ -133,29 +139,30 @@ function pathLine(line: readonly Point[], width: number): Group {
 }
 
 /**
- * Trees are single groups with shared geometry and shared materials, so each
- * one can be hidden or faded on its own (give it its own material copies first).
+ * Trees are single groups with shared geometry and their own materials,
+ * so each one can be faded on its own.
  */
-function tree(p: Point, round: boolean): Group {
+function tree(p: Point, round: boolean, index: number): Group {
+  const own = (color: number) => new MeshLambertMaterial({ color });
   const g = new Group();
   const trunk = new Mesh(
     shared(
       `trunk:${round}`,
       () => new CylinderGeometry(0.18, 0.24, round ? 1.4 : 1.2, 8),
     ),
-    lambert(PARK.trunk),
+    own(PARK.trunk),
   );
   trunk.position.y = round ? 0.7 : 0.6;
   const crown = new Mesh(
     shared(`crown:${round}`, () =>
       round ? new SphereGeometry(1.1, 12, 8) : new ConeGeometry(1.0, 2.4, 8),
     ),
-    lambert(round ? PARK.treeRound : PARK.treeCone),
+    own(round ? PARK.treeRound : PARK.treeCone),
   );
   crown.position.y = round ? 2.1 : 2.3;
   g.add(trunk, crown);
   g.position.set(p.x, 0, p.z);
-  g.name = 'tree';
+  g.name = treeName(index);
   return g;
 }
 
@@ -239,7 +246,7 @@ export function buildPark(layout: ParkLayout): Group {
   );
   for (const h of plan.hills) root.add(hill(h));
   root.add(...flowerMeshes(layout.flowers));
-  for (const t of layout.trees) root.add(tree(t, t.round));
+  layout.trees.forEach((t, i) => root.add(tree(t, t.round, i)));
   for (const b of plan.benches) root.add(bench(b.at, b.rotationY));
   root.add(bushes(layout.bushes));
   for (const h of layout.houses) root.add(buildHouse(h));
@@ -319,12 +326,21 @@ function buildGate(layout: ParkLayout): Group {
 }
 
 /** Fades one house (all its meshes) between invisible (0) and solid (1). */
-export function setHouseOpacity(
+export const setHouseOpacity = (
   root: Object3D,
   index: number,
   opacity: number,
-): void {
-  const house = root.getObjectByName(houseName(index));
+) => setOpacity(root, houseName(index), opacity);
+
+/** Fades one tree (trunk and crown) between invisible (0) and solid (1). */
+export const setTreeOpacity = (
+  root: Object3D,
+  index: number,
+  opacity: number,
+) => setOpacity(root, treeName(index), opacity);
+
+function setOpacity(root: Object3D, name: string, opacity: number): void {
+  const house = root.getObjectByName(name);
   if (!house) return;
   const solid = opacity >= 0.999;
   house.traverse((o) => {
@@ -337,6 +353,32 @@ export function setHouseOpacity(
       if (wasSolid === m.transparent) m.needsUpdate = true;
     }
   });
+}
+
+/** A soft, flat shadow disc for the ghost (radius 0.55, fades out at the rim). */
+export function createShadow(): Mesh {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const c = canvas.getContext('2d');
+  if (c) {
+    const grad = c.createRadialGradient(32, 32, 4, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(31, 92, 99, 0.45)');
+    grad.addColorStop(1, 'rgba(31, 92, 99, 0)');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, size, size);
+  }
+  const shadow = new Mesh(
+    flat(new CircleGeometry(0.55, 24)),
+    new MeshBasicMaterial({
+      map: new CanvasTexture(canvas),
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  shadow.position.y = SHADOW_Y;
+  shadow.name = 'shadow';
+  return shadow;
 }
 
 function sun(): DirectionalLight {
@@ -352,7 +394,10 @@ export function disposeTree(root: Object3D): void {
   root.traverse((o) => {
     if (o instanceof Mesh || o instanceof InstancedMesh) {
       geos.add(o.geometry);
-      for (const m of ([] as Material[]).concat(o.material)) mats.add(m);
+      for (const m of ([] as Material[]).concat(o.material)) {
+        mats.add(m);
+        if (m instanceof MeshBasicMaterial) m.map?.dispose();
+      }
     }
   });
   geos.forEach((g) => g.dispose());

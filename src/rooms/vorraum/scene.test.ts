@@ -28,9 +28,9 @@ describe('buildPark', () => {
   });
 
   it('shares materials: few distinct ones', () => {
-    // Houses own 5 materials each (they fade one by one); the rest is shared.
+    // Houses own 5 materials and trees 2 each (they fade one by one); the rest is shared.
     expect(materialsOf(park).size).toBeLessThanOrEqual(
-      layout.houses.length * 5 + 20,
+      layout.houses.length * 5 + layout.trees.length * 2 + 20,
     );
   });
 

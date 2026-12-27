@@ -9,6 +9,8 @@ export interface RoomContext {
   clearTarget(): void;
   /** Where the camera looks. `snap` jumps there instead of following smoothly. */
   setCameraFocus(point: Point, snap?: boolean): void;
+  /** Round bounds of the floor (radius around the origin): the camera stays inside, up to a narrow edge. */
+  setCameraBounds(radius: number | null): void;
   /** Shows a short notice made of these keys (joined by the menu), or hides it with null. */
   setNotice(keys: readonly TranslationKey[] | null): void;
 }

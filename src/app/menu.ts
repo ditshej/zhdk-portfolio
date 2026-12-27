@@ -124,7 +124,10 @@ export class Menu {
     const active = getActiveRoomId();
 
     this.toggle.textContent = t('menu.open');
-    this.hint.textContent = t('hud.hint');
+    // Touch devices have no keyboard: show only the tap text.
+    this.hint.textContent = window.matchMedia('(pointer: coarse)').matches
+      ? t('hud.hintTouch')
+      : t('hud.hint');
     this.notice.textContent = t('notice.noWebgl');
     this.renderNotice();
     const room = active

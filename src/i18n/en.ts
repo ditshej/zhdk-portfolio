@@ -18,4 +18,5 @@ export const en: Messages = {
   'house.project5.title': 'Project 5',
   'vorraum.doorClosed': 'Opening soon',
   'hud.hint': 'Move: WASD or arrow keys · Tap/click the floor: set target',
+  'hud.hintTouch': 'Tap the floor to walk',
 };
