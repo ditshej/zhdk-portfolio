@@ -321,7 +321,7 @@ function placeSignposts(
   const byDepth = (a: SignArm, b: SignArm) => towardCamera(a) - towardCamera(b);
   const arm = (at: Point, h: House): SignArm => ({
     house: h.index,
-    angle: Math.atan2(h.z - at.z, h.x - at.x),
+    angle: readableAngle(h.x - at.x, h.z - at.z),
   });
   const posts: Signpost[] = [];
   const first = place(START_POST_STEP, null);
@@ -512,6 +512,20 @@ export function doorNear(
     }
   }
   return best;
+}
+
+/**
+ * Direction of a sign arm toward (dx, dz), limited to +-45 degrees around the two
+ * directions that face the camera (screen right: -pi/4, screen left: 3pi/4), so the
+ * text is never seen edge-on. The side follows the screen x of the target.
+ */
+export function readableAngle(dx: number, dz: number): number {
+  const right = dx - dz >= 0;
+  const centre = right ? -Math.PI / 4 : (3 * Math.PI) / 4;
+  let d = Math.atan2(dz, dx) - centre;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  const lim = Math.PI / 4;
+  return centre + Math.max(-lim, Math.min(lim, d));
 }
 
 /** Waypoints from the start along the paths to the spot in front of a door (for tests). */

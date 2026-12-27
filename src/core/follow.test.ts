@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FLOWER_SEED, HOUSES, PARK } from '../rooms/vorraum/config';
 import { followRoute, type RouteProgress } from './follow';
 import {
+  readableAngle,
   canStand,
   doorNear,
   inHouse,
@@ -115,10 +116,31 @@ describe('signposts', () => {
       for (const arm of post.arms) {
         const h = layout.houses[arm.house];
         if (!h) throw new Error('no house');
-        expect(arm.angle).toBeCloseTo(
-          Math.atan2(h.z - post.at.z, h.x - post.at.x),
-        );
+        // Same side of the screen as the house; the screen x axis is x - z.
+        const side = Math.sign(h.x - post.at.x - (h.z - post.at.z));
+        const armSide = Math.sign(Math.cos(arm.angle) - Math.sin(arm.angle));
+        if (Math.abs(h.x - post.at.x - (h.z - post.at.z)) > 0.01)
+          expect(armSide).toBe(side);
       }
+  });
+
+  it('keeps every arm readable: within 45 degrees of facing the camera', () => {
+    for (const post of layout.signposts)
+      for (const arm of post.arms) {
+        const facing = Math.abs(Math.cos(arm.angle) - Math.sin(arm.angle));
+        expect(facing).toBeGreaterThanOrEqual(1 - 1e-9);
+      }
+  });
+
+  it('limits the angle of readableAngle', () => {
+    for (let a = -3.1; a <= 3.1; a += 0.1) {
+      const r = readableAngle(Math.cos(a), Math.sin(a));
+      expect(Math.abs(Math.cos(r) - Math.sin(r))).toBeGreaterThanOrEqual(
+        1 - 1e-9,
+      );
+    }
+    expect(readableAngle(1, -1)).toBeCloseTo(-Math.PI / 4);
+    expect(readableAngle(-1, 1)).toBeCloseTo((3 * Math.PI) / 4);
   });
 
   it('stands beside the path: free of path, houses, trees and flowers', () => {

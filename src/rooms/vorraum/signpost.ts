@@ -1,6 +1,7 @@
 import {
   BoxGeometry,
   CanvasTexture,
+  Color,
   CylinderGeometry,
   Group,
   Mesh,
@@ -30,9 +31,9 @@ function drawLabel(
   const c = canvas.getContext('2d');
   if (!c) return;
   const { w, h } = CANVAS;
-  c.fillStyle = '#f0e0c8';
+  c.fillStyle = new Color(PARK.path).getStyle();
   c.fillRect(0, 0, w, h);
-  c.fillStyle = '#2e7d82';
+  c.fillStyle = new Color(PARK.benchLeg).getStyle();
   // Arrow tip: a small triangle at the pointing end.
   const x = tip === 'right' ? w - 8 : 8;
   const dir = tip === 'right' ? -1 : 1;
