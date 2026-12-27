@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FLOWER_SEED, HOUSES, PARK } from '../rooms/vorraum/config';
+import { FLOWER_SEED, HOUSES, PARK } from '../rooms/entrance/config';
 import {
   BRANCH_PATH_WIDTH,
   FLOWER_RADIUS,

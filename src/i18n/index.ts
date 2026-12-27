@@ -5,7 +5,7 @@ import type { Locale, Messages, TranslationKey } from './types';
 export type { Locale, Messages, TranslationKey } from './types';
 
 export const LOCALES: readonly Locale[] = ['de', 'en'];
-export const FALLBACK_LOCALE: Locale = 'de';
+export const FALLBACK_LOCALE: Locale = 'en';
 export const STORAGE_KEY = 'zhdk-portfolio.locale';
 
 export const messages: Record<Locale, Messages> = { de, en };
@@ -16,7 +16,7 @@ export function isLocale(value: unknown): value is Locale {
   );
 }
 
-/** Picks the first browser language we support ("en-US" -> "en"); otherwise German. */
+/** Picks the first browser language we support ("en-US" -> "en"); otherwise English. */
 export function detectLocale(languages: readonly string[]): Locale {
   for (const lang of languages) {
     const base = lang.toLowerCase().split('-')[0];

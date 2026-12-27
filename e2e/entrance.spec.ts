@@ -52,9 +52,9 @@ test('the garden is the start room and the ghost starts behind the glass door', 
   page,
 }) => {
   await page.goto('/');
-  await expect(page).toHaveURL(/#\/vorraum$/);
+  await expect(page).toHaveURL(/#\/entrance$/);
   const s = await state(page);
-  expect(s.room).toBe('vorraum');
+  expect(s.room).toBe('entrance');
   expect(s.houses).toHaveLength(5);
   // On the entrance path, just inside the glass door (same angle, smaller radius).
   expect(dist(s.ghost, s.entrance.start)).toBeLessThan(0.01);
@@ -75,7 +75,7 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
-  await page.goto('/#/vorraum');
+  await page.goto('/#/entrance');
   const start = await state(page);
   // A key moves the ghost. Hold it until the ghost moved; under load, frames are slow.
   await page.keyboard.down('w');
@@ -130,10 +130,10 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   await expect(page.getByTestId('door-hint')).toHaveText(
     `Projekt ${(at.nearHouse ?? 0) + 1} – Bald geöffnet`,
   );
-  expect(at.room).toBe('vorraum');
+  expect(at.room).toBe('entrance');
   await page.keyboard.press('Enter');
-  expect((await state(page)).room).toBe('vorraum');
-  await expect(page).toHaveURL(/#\/vorraum$/);
+  expect((await state(page)).room).toBe('entrance');
+  await expect(page).toHaveURL(/#\/entrance$/);
 
   // Walking away hides the hint.
   await page.keyboard.down('s');
@@ -145,7 +145,7 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   if (await hasWebGL(page)) expect(errors).toEqual([]);
 });
 
-test('the Vorraum loads without console errors and a tap on the ground moves the ghost', async ({
+test('the entrance garden loads without console errors and a tap on the ground moves the ghost', async ({
   page,
   isMobile,
 }, testInfo) => {
@@ -158,7 +158,7 @@ test('the Vorraum loads without console errors and a tap on the ground moves the
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
-  await page.goto('/#/vorraum');
+  await page.goto('/#/entrance');
   await fast(page);
   const s = await state(page);
   const to = s.routes[0]?.[2];
@@ -215,11 +215,11 @@ test('click/tap: the ghost walks to a door, the hint shows in English, then goes
     'Project 2 – Opening soon',
     { timeout: 15_000 },
   );
-  expect((await state(page)).room).toBe('vorraum');
+  expect((await state(page)).room).toBe('entrance');
   // Walk back to the entrance: the hint goes away.
   await click(s.entrance.start);
   await expect(page.getByTestId('door-hint')).toBeHidden({ timeout: 15_000 });
-  expect((await state(page)).room).toBe('vorraum');
+  expect((await state(page)).room).toBe('entrance');
 });
 
 test('a house that hides the ghost turns transparent and solid again', async ({
@@ -687,7 +687,7 @@ test('the ghost walks over a hill and never sinks into it', async ({
     !(await hasWebGL(page)),
     'Browser has no WebGL (headless Firefox in the container)',
   );
-  await page.goto('/#/vorraum');
+  await page.goto('/#/entrance');
   const s = await state(page);
   // The first hill: a straight walk from the start reaches it.
   const hill = s.hills[0];
@@ -738,14 +738,14 @@ test('ambient motion is on, and off with reduced motion', async ({
   browser,
   baseURL,
 }) => {
-  await page.goto('/#/vorraum');
+  await page.goto('/#/entrance');
   expect((await state(page)).ambient).toBe(true);
   const calm = await browser.newContext({
     reducedMotion: 'reduce',
     baseURL: baseURL ?? undefined,
   });
   const quiet = await calm.newPage();
-  await quiet.goto('/#/vorraum');
+  await quiet.goto('/#/entrance');
   expect((await state(quiet)).ambient).toBe(false);
   await calm.close();
 });
@@ -755,7 +755,7 @@ test('the ghost sits on a bench when it stands still and gets up on a key', asyn
   isMobile,
 }) => {
   test.skip(isMobile, 'keyboard test');
-  await page.goto('/#/vorraum');
+  await page.goto('/#/entrance');
   await fast(page);
   const bench = (await state(page)).benches[0];
   if (!bench) throw new Error('no bench');

@@ -32,7 +32,7 @@ test('loads without console errors and shows a canvas', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('canvas')).toBeVisible();
   await expect(page.getByTestId('room-title')).toHaveText('Vorraum');
-  await expect(page).toHaveURL(/#\/vorraum$/);
+  await expect(page).toHaveURL(/#\/entrance$/);
   expect(errors).toEqual([]);
 });
 
@@ -64,7 +64,7 @@ test('menu works with the keyboard and Escape closes it', async ({ page }) => {
 test('unknown room id leads to the start room', async ({ page }) => {
   await page.goto('/#/does-not-exist');
   await expect(page.getByTestId('room-title')).toHaveText('Vorraum');
-  await expect(page).toHaveURL(/#\/vorraum$/);
+  await expect(page).toHaveURL(/#\/entrance$/);
 });
 
 test('direct link opens room 2', async ({ page }) => {
@@ -217,3 +217,30 @@ test('shadows: default follows the device, the menu switch persists', async ({
   await page.reload();
   await expect.poll(shadows).toBe(isMobile);
 });
+
+for (const [lang, title, htmlLang] of [
+  ['de-CH', 'Vorraum', 'de'],
+  ['en-US', 'Entrance garden', 'en'],
+  ['fr-FR', 'Entrance garden', 'en'],
+] as const) {
+  test(`browser language ${lang}: URL stays #/entrance, UI is ${htmlLang}`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ locale: lang });
+    await context.addInitScript((l) => {
+      Object.defineProperty(navigator, 'languages', { get: () => [l] });
+    }, lang);
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page).toHaveURL(/#\/entrance$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', htmlLang);
+    await expect(page.getByTestId('room-title')).toHaveText(title);
+    // Switching the language never touches the URL.
+    await page.getByTestId('menu-button').click();
+    await page
+      .locator(`[data-locale="${htmlLang === 'de' ? 'en' : 'de'}"]`)
+      .click();
+    await expect(page).toHaveURL(/#\/entrance$/);
+    await context.close();
+  });
+}

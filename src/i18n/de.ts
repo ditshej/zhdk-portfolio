@@ -1,4 +1,6 @@
-export const de = {
+import type { Messages } from './types';
+
+export const de: Messages = {
   'app.title': 'ZHdK Portfolio',
   'notice.noWebgl':
     'Dein Browser kann keine 3D-Grafik (WebGL) anzeigen. Menü und Sprache funktionieren, die Spielfläche bleibt leer.',
@@ -11,14 +13,14 @@ export const de = {
   'menu.off': 'Aus',
   'room.test-a.title': 'Testraum A',
   'room.test-b.title': 'Testraum B',
-  'room.vorraum.title': 'Vorraum',
+  'room.entrance.title': 'Vorraum',
   'house.project1.title': 'Projekt 1',
   'house.project2.title': 'Projekt 2',
   'house.project3.title': 'Projekt 3',
   'house.project4.title': 'Projekt 4',
   'house.project5.title': 'Projekt 5',
-  'vorraum.doorClosed': 'Bald geöffnet',
+  'entrance.doorClosed': 'Bald geöffnet',
   'hud.hint':
     'Bewegen: WASD oder Pfeiltasten · Tippen/Klicken auf den Boden: Ziel',
   'hud.hintTouch': 'Tippe auf den Boden, um zu laufen',
-} satisfies Record<string, string>;
+};

@@ -16,7 +16,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 describe('messages', () => {
-  it('has the same keys in DE and EN, all non-empty', () => {
+  it('has the same keys in EN and DE, all non-empty', () => {
     const de = Object.keys(messages.de).sort();
     const en = Object.keys(messages.en).sort();
     expect(en).toEqual(de);
@@ -32,9 +32,9 @@ describe('detectLocale', () => {
     expect(detectLocale(['fr-CH', 'en-US', 'de'])).toBe('en');
     expect(detectLocale(['de-CH'])).toBe('de');
   });
-  it('falls back to German', () => {
+  it('falls back to English', () => {
     expect(detectLocale(['fr', 'it'])).toBe(FALLBACK_LOCALE);
-    expect(detectLocale([])).toBe('de');
+    expect(detectLocale([])).toBe('en');
   });
 });
 
