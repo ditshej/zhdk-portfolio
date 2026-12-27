@@ -80,6 +80,8 @@ Defined in one place in code: `src/rooms/vorraum/palette.ts`. `scene.ts` uses on
 | House wall | `#b6d8f0`                               | Houses                     |
 | House top  | `#dcecf8`                               | House roof cap, glass door |
 | Frame      | `#ffffff`                               | Door and gate frames       |
+| Door       | `#2e7d82`                               | Door leaf                  |
+| Knob       | `#d8b24a`                               | Door knob                  |
 | Flowers    | `#ffc2b4` `#ffd59a` `#b6d8f0` `#f5a3a3` | Four flower species        |
 
 ## 02 Typeface
