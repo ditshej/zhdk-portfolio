@@ -60,6 +60,28 @@ Further tokens used by the blocks (not shown as swatches in the prototype):
 | Ink 2           | `#3f6a74` | Secondary text          |
 | Coral ink       | `#5a2a22` | Text on Coral           |
 
+### Park tokens (Vorraum)
+
+Defined in one place in code: `src/rooms/vorraum/palette.ts`. `scene.ts` uses only these.
+
+| Name       | Hex                                     | Use                        |
+| ---------- | --------------------------------------- | -------------------------- |
+| Grass      | `#bfe3cc`                               | Park ground                |
+| Grass dark | `#a6d4b8`                               | Outer ground               |
+| Hill       | `#a9dcc0`                               | Hills                      |
+| Bush       | `#6fb593`                               | Bush ring, cone tree crown |
+| Tree round | `#86c9a6`                               | Round tree crown           |
+| Trunk      | `#dcb48c`                               | Tree trunks                |
+| Path       | `#f0e0c8`                               | Paths                      |
+| Pond rim   | `#9cc8e8`                               | Pond edge                  |
+| Pond water | `#b6d8f0`                               | Pond water                 |
+| Bench seat | `#ffc2b4`                               | Bench seat and back        |
+| Bench leg  | `#2e7d82`                               | Bench legs                 |
+| House wall | `#b6d8f0`                               | Houses                     |
+| House top  | `#dcecf8`                               | House roof cap, glass door |
+| Frame      | `#ffffff`                               | Door and gate frames       |
+| Flowers    | `#ffc2b4` `#ffd59a` `#b6d8f0` `#f5a3a3` | Four flower species        |
+
 ## 02 Typeface
 
 Not decided. The prototype uses DejaVu Sans (and DejaVu Sans Mono for the glasses mode) as a placeholder. The real typeface (for example a round sans) is chosen during planning.
