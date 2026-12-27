@@ -1,4 +1,5 @@
 import { hashForRoom, roomIdFromHash } from '../core/router';
+import { loadShadows, saveShadows } from '../core/shadows';
 import { createI18n } from '../i18n';
 import { createRoomRegistry } from '../rooms';
 import { Game } from './game';
@@ -42,12 +43,21 @@ const i18n = createI18n({
 
 const game = new Game(registry, app);
 game.setI18n(i18n);
+const storage = safeStorage();
+game.setShadows(
+  loadShadows(storage, window.matchMedia('(pointer: coarse)').matches),
+);
 const menu = new Menu({
   root: app,
   registry,
   i18n,
   getActiveRoomId: () => game.currentRoom?.id ?? null,
   hasCanvas: game.canvas !== null,
+  getShadows: () => game.shadows,
+  onShadows: (on) => {
+    game.setShadows(on);
+    saveShadows(storage, on);
+  },
   onSelectRoom: (id) => {
     // The hashchange handler does the actual switch, so the URL is the single source of truth.
     if (roomIdFromHash(window.location.hash) === id) return;

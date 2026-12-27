@@ -2,6 +2,21 @@
  * Park colour tokens (see "Park tokens" in docs/element-library.md).
  * The only place with park hex values; `scene.ts` uses nothing else.
  */
+/** The sun and its shadows: one place for direction, strength and the shadow map. */
+export const SUN = {
+  /** Light position (it shines at the origin); also the shadow camera direction. */
+  position: [-4, 10, 6],
+  intensity: 1.2,
+  /** 0 = no shadow, 1 = the sun's light is fully missing in shadow. */
+  shadowStrength: 0.55,
+  /** Half width of the square shadow camera: just a little more than the park. */
+  shadowRadius: 25,
+  mapSize: 2048,
+  /** Against shadow acne (depth) and peter panning (along the normal). */
+  bias: -0.0004,
+  normalBias: 0.04,
+} as const;
+
 export const PARK = {
   grass: 0xbfe3cc,
   grassDark: 0xa6d4b8,

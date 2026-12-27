@@ -9,6 +9,8 @@ export interface MenuOptions {
   onSelectRoom: (id: string) => void;
   /** False when no WebGL canvas exists; the menu then shows a notice. */
   hasCanvas: boolean;
+  getShadows: () => boolean;
+  onShadows: (on: boolean) => void;
 }
 
 /** HTML overlay: room list and language switch. Keyboard operable, Escape closes it. */
@@ -163,9 +165,25 @@ export class Menu {
       return b;
     });
 
+    const shadowsOn = this.o.getShadows();
+    const shadows = document.createElement('button');
+    shadows.type = 'button';
+    shadows.className = 'btn' + (shadowsOn ? ' active' : '');
+    shadows.dataset['testid'] = 'shadows-switch';
+    shadows.setAttribute('role', 'switch');
+    shadows.setAttribute('aria-checked', String(shadowsOn));
+    shadows.textContent = `${t('menu.shadows')}: ${t(shadowsOn ? 'menu.on' : 'menu.off')}`;
+    shadows.addEventListener('click', () => {
+      this.o.onShadows(!shadowsOn);
+      this.render();
+    });
+
     const had = this.panel.contains(document.activeElement);
     const focusedLocale = (document.activeElement as HTMLElement | null)
       ?.dataset['locale'];
+    const focusedShadows =
+      (document.activeElement as HTMLElement | null)?.dataset['testid'] ===
+      'shadows-switch';
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'btn close';
@@ -177,11 +195,13 @@ export class Menu {
       listOf(rooms),
       heading(t('menu.language')),
       listOf(langs),
+      listOf([shadows]),
       close,
     );
     this.toggle.setAttribute('aria-label', t('menu.open'));
     this.panel.setAttribute('aria-label', t('menu.open'));
     // Rebuilding the panel drops focus; put it back on the language button just used.
+    if (had && focusedShadows) shadows.focus();
     if (had && focusedLocale) {
       this.panel
         .querySelector<HTMLElement>(`[data-locale="${focusedLocale}"]`)

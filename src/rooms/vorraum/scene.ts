@@ -34,7 +34,7 @@ import {
   type House,
   type ParkLayout,
 } from '../../core/garden';
-import { PARK } from './palette';
+import { PARK, SUN } from './palette';
 import { pickIdForHouse, signpostName } from './signpost';
 
 /**
@@ -120,6 +120,7 @@ function disc(r: number, color: number, p: Point, y: number): Mesh {
     lambert(color),
   );
   m.position.set(p.x, y, p.z);
+  m.userData['flat'] = true;
   return m;
 }
 
@@ -139,6 +140,7 @@ function pathLine(line: readonly Point[], width: number): Group {
     strip.scale.z = length;
     strip.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
     strip.position.set((p.x + q.x) / 2, Y.pathStrip, (p.z + q.z) / 2);
+    strip.userData['flat'] = true;
     g.add(strip);
   });
   return g;
@@ -503,10 +505,44 @@ export function createShadow(): Mesh {
   return shadow;
 }
 
-function sun(): DirectionalLight {
-  const light = new DirectionalLight(PARK.light, 1.2);
-  light.position.set(-4, 10, 6);
+/** The sun with a tight, static shadow camera (shadows are off until `setSunShadows`). */
+export function sun(): DirectionalLight {
+  const light = new DirectionalLight(PARK.light, SUN.intensity);
+  light.position.set(...SUN.position);
+  const r = SUN.shadowRadius;
+  const cam = light.shadow.camera;
+  cam.left = -r;
+  cam.right = r;
+  cam.top = r;
+  cam.bottom = -r;
+  cam.near = 1;
+  cam.far = 40;
+  light.shadow.mapSize.set(SUN.mapSize, SUN.mapSize);
+  light.shadow.bias = SUN.bias;
+  light.shadow.normalBias = SUN.normalBias;
+  light.shadow.intensity = SUN.shadowStrength;
+  light.name = 'sun';
   return light;
+}
+
+/** Switches the sun's shadow on or off. */
+export function setSunShadows(root: Object3D, on: boolean): void {
+  const light = root.getObjectByName('sun');
+  if (light instanceof DirectionalLight) light.castShadow = on;
+}
+
+/**
+ * Marks what throws and what takes shadows. Everything lit takes them; flat
+ * layers (ground, paths, pond) do not throw any, so they cannot shadow each other.
+ * The ghost's soft disc and the flowers (unlit) are left alone.
+ */
+export function applyShadowFlags(root: Object3D): void {
+  root.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    if (!(o.material instanceof MeshLambertMaterial)) return;
+    o.receiveShadow = true;
+    o.castShadow = o.userData['flat'] !== true;
+  });
 }
 
 /** Releases geometries and materials of everything in the group. */
