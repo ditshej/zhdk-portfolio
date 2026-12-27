@@ -1,182 +1,184 @@
 import type { Point } from './actions';
 
+/** Where a house stands, relative to the main path. */
+export interface HouseSpot {
+  /** Index of a control point of the main path (`ParkPlan.path`); a branch path starts there. */
+  anchor: number;
+  /** Direction from the anchor to the house, in degrees (0 = +x, 90 = +z). */
+  angle: number;
+  /** Distance from the anchor to the middle of the house. */
+  distance: number;
+}
+
 /** One house in the configuration. More entries give more houses, no other code change. */
 export interface HouseInput {
   /** Translation key of the house name (kept a plain string so the core stays free of i18n). */
   titleKey: string;
   /** Room the door leads to later. Without it the door stays closed. */
   targetRoom?: string;
+  /** Position of the house in the park. */
+  spot: HouseSpot;
 }
 
-export const BED_RADIUS = 1.6;
-export const PATH_WIDTH = 1.2;
-export const RING_INNER = BED_RADIUS + 0.4;
-export const RING_OUTER = RING_INNER + PATH_WIDTH;
+export interface Circle extends Point {
+  r: number;
+}
+
+/** The fixed shape of the park (everything except the houses). */
+export interface ParkPlan {
+  /** Radius of the round park; the ring of bushes stands on it. */
+  radius: number;
+  /** Direction of the glass door (radians); the camera looks from +x, +z. */
+  entranceAngle: number;
+  /** Control points of the main path, from the glass door inwards (the door itself is added). */
+  path: readonly Point[];
+  pond: Circle;
+  hills: readonly Circle[];
+  benches: readonly { at: Point; rotationY: number }[];
+}
+
 export const HOUSE_WIDTH = 3.2;
 export const HOUSE_DEPTH = 2.8;
-const HOUSE_GAP = 1; // free space between two houses
-const DOOR_PATH = 1.2; // length of the path between ring and door
-const HEDGE_MARGIN = 0.7; // from the back of the houses to the hedge
-const HEDGE_PIECE = 1.2;
-/** The entrance is at the front, i.e. towards the isometric camera at (+x, +z). */
-export const ENTRANCE_ANGLE = Math.PI / 4;
+export const MAIN_PATH_WIDTH = 2.2;
+export const BRANCH_PATH_WIDTH = 1.8;
+/** Radius of a flower of scale 1. */
+export const FLOWER_RADIUS = 0.16;
+export const WALKER_RADIUS = 0.35;
+const MAIN_STEPS = 6;
+const BRANCH_STEPS = 4;
+const TREE_RADIUS = 0.6;
+const TREE_GROUPS = 11;
+const FLOWER_COUNT = 560;
+const FLOWER_GAP = 0.03; // free space between two flowers
+const BUSH_COUNT = 64;
+const GATE_GAP = 0.11; // half width of the bush gap (radians)
 
-export interface House extends HouseInput {
+export interface House {
+  titleKey: string;
+  targetRoom?: string;
   index: number;
+  /** Direction from the door to the back wall of the house (radians). */
   angle: number;
   x: number;
   z: number;
   width: number;
   depth: number;
-  /** Y rotation of a box whose local +z points away from the middle. */
+  /** Y rotation of a box whose local +z points away from the door. */
   rotationY: number;
-  /** Middle of the door, on the wall that faces the middle. */
+  /** Middle of the door, on the wall that faces the main path. */
   door: Point;
   /** Where a visitor stands in front of the door. */
   approach: Point;
 }
 
-export interface GardenPath {
-  kind: 'entrance' | 'house';
-  angle: number;
-  /** Radius where the path starts (outer edge of the ring) and where it ends. */
-  from: number;
-  to: number;
-  houseIndex?: number;
+export interface ParkHouse extends House {
+  /** Point of the main path where the branch path to the door starts. */
+  anchor: Point;
+  /** Index of the anchor in `ParkLayout.mainPath`. */
+  anchorStep: number;
 }
 
-export interface Meadow {
-  fromAngle: number;
-  toAngle: number;
+export interface Tree extends Circle {
+  round: boolean;
 }
 
-export interface HedgePiece {
+export interface Flower {
   x: number;
   z: number;
-  rotationY: number;
-  length: number;
+  species: number;
+  scale: number;
 }
 
-export interface GardenLayout {
-  houses: House[];
-  /** N+1 paths at equal angles: one entrance path and one per house. */
-  paths: GardenPath[];
-  meadows: Meadow[];
-  hedge: HedgePiece[];
-  entrance: {
-    angle: number;
-    /** Position of the glass door. */
-    gate: Point;
-    /** Start of the ghost, on the entrance path just behind the glass door. */
-    start: Point;
-    rotationY: number;
+export interface ParkLayout {
+  plan: ParkPlan;
+  houses: ParkHouse[];
+  /** Smoothed main path, starting at the glass door. */
+  mainPath: Point[];
+  /** One smoothed branch per house: anchor, in front of the door, door. */
+  branches: Point[][];
+  gate: { at: Point; rotationY: number };
+  /** Start of the ghost, on the path just behind the glass door. */
+  start: Point;
+  trees: Tree[];
+  bushes: Point[];
+  flowers: Flower[];
+}
+
+const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Small seeded random generator (mulberry32): same seed, same picture. */
+export function createRng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  houseRadius: number;
-  hedgeRadius: number;
 }
 
-const dir = (angle: number): Point => ({
-  x: Math.cos(angle),
-  z: Math.sin(angle),
-});
-const rotationFor = (angle: number): number => Math.PI / 2 - angle;
-const norm = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
-
-/** Computes the whole garden from the house list. Pure: no DOM, no WebGL. */
-export function layoutGarden(inputs: readonly HouseInput[]): GardenLayout {
-  const n = inputs.length;
-  const step = (2 * Math.PI) / (n + 1);
-  // Two houses must not touch: their circumscribed circles keep a gap.
-  const circum = Math.hypot(HOUSE_WIDTH, HOUSE_DEPTH) / 2;
-  const byChord =
-    n >= 2 ? (2 * circum + HOUSE_GAP) / (2 * Math.sin(step / 2)) : 0;
-  const houseRadius = Math.max(
-    RING_OUTER + DOOR_PATH + HOUSE_DEPTH / 2,
-    byChord,
-  );
-  const hedgeRadius = houseRadius + HOUSE_DEPTH / 2 + HEDGE_MARGIN;
-  const doorRadius = houseRadius - HOUSE_DEPTH / 2;
-
-  const paths: GardenPath[] = [
-    {
-      kind: 'entrance',
-      angle: ENTRANCE_ANGLE,
-      from: RING_OUTER,
-      to: hedgeRadius,
-    },
-  ];
-  const houses = inputs.map((input, i): House => {
-    const angle = ENTRANCE_ANGLE + step * (i + 1);
-    const d = dir(angle);
-    paths.push({
-      kind: 'house',
-      angle,
-      from: RING_OUTER,
-      to: doorRadius,
-      houseIndex: i,
-    });
-    return {
-      ...input,
-      index: i,
-      angle,
-      x: d.x * houseRadius,
-      z: d.z * houseRadius,
-      width: HOUSE_WIDTH,
-      depth: HOUSE_DEPTH,
-      rotationY: rotationFor(angle),
-      door: { x: d.x * doorRadius, z: d.z * doorRadius },
-      approach: { x: d.x * (doorRadius - 0.9), z: d.z * (doorRadius - 0.9) },
-    };
-  });
-  const meadows = paths.map((p, i) => ({
-    fromAngle: p.angle,
-    toAngle: ENTRANCE_ANGLE + step * (i + 1),
-  }));
-
-  const e = dir(ENTRANCE_ANGLE);
-  const gateHalf = Math.atan((PATH_WIDTH / 2 + 0.5) / hedgeRadius);
-  const pieces = Math.ceil((2 * Math.PI * hedgeRadius) / HEDGE_PIECE);
-  const hedge: HedgePiece[] = [];
-  for (let i = 0; i < pieces; i++) {
-    const a = ENTRANCE_ANGLE + ((i + 0.5) / pieces) * 2 * Math.PI;
-    if (Math.abs(norm(a - ENTRANCE_ANGLE)) < gateHalf) continue;
-    const d = dir(a);
-    hedge.push({
-      x: d.x * hedgeRadius,
-      z: d.z * hedgeRadius,
-      rotationY: rotationFor(a),
-      length: ((2 * Math.PI * hedgeRadius) / pieces) * 1.05,
-    });
+/** Smooth a polyline with Catmull-Rom, `steps` points per segment. */
+export function smooth(pts: readonly Point[], steps: number): Point[] {
+  const out: Point[] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)] as Point;
+    const p1 = pts[i] as Point;
+    const p2 = pts[i + 1] as Point;
+    const p3 = pts[Math.min(pts.length - 1, i + 2)] as Point;
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      const f = (a: number, b: number, c: number, d: number) =>
+        0.5 *
+        (2 * b +
+          (-a + c) * t +
+          (2 * a - 5 * b + 4 * c - d) * t * t +
+          (-a + 3 * b - 3 * c + d) * t * t * t);
+      out.push({
+        x: f(p0.x, p1.x, p2.x, p3.x),
+        z: f(p0.z, p1.z, p2.z, p3.z),
+      });
+    }
   }
-
-  return {
-    houses,
-    paths,
-    meadows,
-    hedge,
-    entrance: {
-      angle: ENTRANCE_ANGLE,
-      gate: { x: e.x * hedgeRadius, z: e.z * hedgeRadius },
-      start: { x: e.x * (hedgeRadius - 1.4), z: e.z * (hedgeRadius - 1.4) },
-      // Looks to the middle, i.e. against the outward direction.
-      rotationY: Math.atan2(-e.x, -e.z),
-    },
-    houseRadius,
-    hedgeRadius,
-  };
+  const last = pts[pts.length - 1];
+  if (last) out.push(last);
+  return out;
 }
 
-/** Local coordinates of a point in the frame of a house (u outward, v sideways). */
+/** Distance from a point to a segment. */
+export function segDist(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len2 = dx * dx + dz * dz;
+  const t = len2 === 0 ? 0 : ((p.x - a.x) * dx + (p.z - a.z) * dz) / len2;
+  const c = Math.min(1, Math.max(0, t));
+  return Math.hypot(p.x - (a.x + c * dx), p.z - (a.z + c * dz));
+}
+
+/** Distance from a point to a polyline. */
+export function polylineDist(p: Point, line: readonly Point[]): number {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1];
+    const b = line[i];
+    if (a && b) best = Math.min(best, segDist(p, a, b));
+  }
+  return best;
+}
+
+/** Local coordinates of a point in the frame of a house (u away from the door, v sideways). */
 export function toLocal(h: House, p: Point): { u: number; v: number } {
-  const d = dir(h.angle);
   const dx = p.x - h.x;
   const dz = p.z - h.z;
-  return { u: dx * d.x + dz * d.z, v: -dx * d.z + dz * d.x };
+  const c = Math.cos(h.angle);
+  const s = Math.sin(h.angle);
+  return { u: dx * c + dz * s, v: -dx * s + dz * c };
 }
 
 function fromLocal(h: House, u: number, v: number): Point {
-  const d = dir(h.angle);
-  return { x: h.x + u * d.x - v * d.z, z: h.z + u * d.z + v * d.x };
+  const c = Math.cos(h.angle);
+  const s = Math.sin(h.angle);
+  return { x: h.x + u * c - v * s, z: h.z + u * s + v * c };
 }
 
 /** True when the footprints of two houses overlap (separating axis test). */
@@ -203,145 +205,227 @@ export function housesOverlap(a: House, b: House): boolean {
   return true;
 }
 
-/** Keeps a walker of this radius inside the garden and out of the bed and the houses. */
-export function constrain(
-  layout: GardenLayout,
-  p: Point,
-  radius = 0.35,
-): Point {
-  const min = BED_RADIUS + radius;
-  const max = layout.hedgeRadius - 0.5;
-  const clamp = (q: Point): Point => {
-    const r = Math.hypot(q.x, q.z);
-    // Exactly in the middle there is no direction to leave by: use a fixed one.
-    const d = r < 1e-6 ? dir(ENTRANCE_ANGLE) : { x: q.x / r, z: q.z / r };
-    const c = Math.min(max, Math.max(min, r));
-    return { x: d.x * c, z: d.z * c };
-  };
-  const inHouse = (h: House, q: Point): boolean => {
-    const { u, v } = toLocal(h, q);
-    return (
-      Math.abs(u) < h.depth / 2 + radius - 1e-9 &&
-      Math.abs(v) < h.width / 2 + radius - 1e-9
-    );
-  };
-  const valid = (q: Point): boolean => {
-    const r = Math.hypot(q.x, q.z);
-    return (
-      r >= min - 1e-9 &&
-      r <= max + 1e-9 &&
-      !layout.houses.some((h) => inHouse(h, q))
-    );
-  };
+/** True when a point lies in the footprint of a house, widened by `margin`. */
+export function inHouse(h: House, p: Point, margin = 0): boolean {
+  const { u, v } = toLocal(h, p);
+  return (
+    Math.abs(u) < h.depth / 2 + margin - 1e-9 &&
+    Math.abs(v) < h.width / 2 + margin - 1e-9
+  );
+}
 
-  let q = clamp(p);
-  for (const h of layout.houses) {
-    if (!inHouse(h, q)) continue;
-    // Leave the house by the side that is valid and closest; at a corner the
-    // nearest side may lie outside the hedge, then another side is taken.
-    const { u, v } = toLocal(h, q);
-    const hu = h.depth / 2 + radius;
-    const hv = h.width / 2 + radius;
-    const exits = [
-      { cost: hu - u, point: fromLocal(h, hu, v) },
-      { cost: hu + u, point: fromLocal(h, -hu, v) },
-      { cost: hv - v, point: fromLocal(h, u, hv) },
-      { cost: hv + v, point: fromLocal(h, u, -hv) },
-    ].sort((a, b) => a.cost - b.cost);
-    const exit =
-      exits.find((e) => valid(e.point)) ??
-      exits.map((e) => ({ ...e, point: clamp(e.point) })).at(0);
-    if (exit) q = exit.point;
+function makeHouse(
+  index: number,
+  input: HouseInput,
+  anchor: Point,
+  anchorStep: number,
+): ParkHouse {
+  const rad = (input.spot.angle * Math.PI) / 180;
+  const x = anchor.x + Math.cos(rad) * input.spot.distance;
+  const z = anchor.z + Math.sin(rad) * input.spot.distance;
+  // The door faces the anchor; the back wall points away from it.
+  const angle = Math.atan2(z - anchor.z, x - anchor.x);
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const house: ParkHouse = {
+    index,
+    titleKey: input.titleKey,
+    angle,
+    x,
+    z,
+    width: HOUSE_WIDTH,
+    depth: HOUSE_DEPTH,
+    rotationY: Math.PI / 2 - angle,
+    door: { x: x - (c * HOUSE_DEPTH) / 2, z: z - (s * HOUSE_DEPTH) / 2 },
+    approach: {
+      x: x - c * (HOUSE_DEPTH / 2 + 0.9),
+      z: z - s * (HOUSE_DEPTH / 2 + 0.9),
+    },
+    anchor,
+    anchorStep,
+  };
+  if (input.targetRoom !== undefined) house.targetRoom = input.targetRoom;
+  return house;
+}
+
+const inCircle = (p: Point, c: Circle, extra = 0): boolean =>
+  dist(p, c) < c.r + extra;
+
+/**
+ * Computes the whole park from the plan and the house list. Pure: no DOM, no WebGL.
+ * Same input and seed always give the same park.
+ */
+export function layoutPark(
+  plan: ParkPlan,
+  inputs: readonly HouseInput[],
+  seed: number,
+): ParkLayout {
+  const e = {
+    x: Math.cos(plan.entranceAngle),
+    z: Math.sin(plan.entranceAngle),
+  };
+  const gateAt = { x: e.x * plan.radius, z: e.z * plan.radius };
+  const control = [gateAt, ...plan.path];
+  const mainPath = smooth(control, MAIN_STEPS);
+
+  const houses = inputs.map((input, i) => {
+    // Anchor 0 is the first control point after the glass door.
+    const step =
+      Math.min(Math.max(input.spot.anchor, 0), plan.path.length - 1) + 1;
+    return makeHouse(i, input, control[step] as Point, step * MAIN_STEPS);
+  });
+  const branches = houses.map((h) =>
+    smooth([h.anchor, h.approach, h.door], BRANCH_STEPS),
+  );
+
+  const onPath = (p: Point, reach: number): boolean =>
+    polylineDist(p, mainPath) <= MAIN_PATH_WIDTH / 2 + reach ||
+    branches.some((b) => polylineDist(p, b) <= BRANCH_PATH_WIDTH / 2 + reach);
+  const nearHouse = (p: Point, margin: number): boolean =>
+    houses.some((h) => inHouse(h, p, margin));
+  const nearBench = (p: Point, reach: number): boolean =>
+    plan.benches.some((b) => dist(b.at, p) < reach);
+
+  // Trees in groups, away from everything else.
+  const rnd = createRng(seed + 7);
+  const trees: Tree[] = [];
+  const centers = Array.from({ length: TREE_GROUPS }, () => {
+    const a = rnd() * Math.PI * 2;
+    const r = 6 + rnd() * 12;
+    return { x: Math.cos(a) * r, z: Math.sin(a) * r };
+  });
+  for (const c of centers) {
+    for (let k = 0; k < 6; k++) {
+      const p = { x: c.x + (rnd() - 0.5) * 6, z: c.z + (rnd() - 0.5) * 6 };
+      if (
+        Math.hypot(p.x, p.z) < plan.radius - 2 &&
+        dist(p, gateAt) > 6 &&
+        !onPath(p, 0.8) &&
+        !nearHouse(p, 1.8) &&
+        !nearBench(p, 1.6) &&
+        !inCircle(p, plan.pond, 1.2) &&
+        !plan.hills.some((h) => inCircle(p, h, 0.8)) &&
+        !trees.some((t) => dist(t, p) < 1.6)
+      ) {
+        trees.push({ ...p, r: TREE_RADIUS, round: trees.length % 3 === 0 });
+      }
+    }
   }
-  return q;
+
+  // Flowers in patches. No two flowers overlap: every accepted flower keeps
+  // the sum of both radii (plus a gap) from all earlier ones.
+  const frnd = createRng(seed);
+  const flowers: Flower[] = [];
+  const species = 4;
+  for (let t = 0; flowers.length < FLOWER_COUNT && t < FLOWER_COUNT * 60; t++) {
+    const p = {
+      x: (frnd() * 2 - 1) * plan.radius,
+      z: (frnd() * 2 - 1) * plan.radius,
+    };
+    const sp = Math.floor(frnd() * species);
+    const scale = 0.8 + frnd() * 0.5;
+    const r = FLOWER_RADIUS * scale;
+    if (
+      Math.hypot(p.x, p.z) < plan.radius - 1.2 &&
+      Math.sin(p.x * 0.45) * Math.sin(p.z * 0.45 + 1) > 0.05 &&
+      !onPath(p, r + 0.3) &&
+      !nearHouse(p, r + 0.5) &&
+      !nearBench(p, 1) &&
+      !inCircle(p, plan.pond, r + 0.7) &&
+      !plan.hills.some((h) => inCircle(p, h, r + 0.3)) &&
+      !trees.some((tr) => dist(tr, p) < tr.r + r + 0.4) &&
+      !flowers.some(
+        (f) => dist(f, p) < FLOWER_RADIUS * (f.scale + scale) + FLOWER_GAP,
+      )
+    ) {
+      flowers.push({ ...p, species: sp, scale });
+    }
+  }
+
+  // Ring of bushes with a gap at the glass door.
+  const bushes: Point[] = [];
+  for (let i = 0; i < BUSH_COUNT; i++) {
+    const a = plan.entranceAngle + ((i + 0.5) / BUSH_COUNT) * 2 * Math.PI;
+    const off = Math.atan2(
+      Math.sin(a - plan.entranceAngle),
+      Math.cos(a - plan.entranceAngle),
+    );
+    if (Math.abs(off) < GATE_GAP) continue;
+    bushes.push({
+      x: Math.cos(a) * (plan.radius + 0.3),
+      z: Math.sin(a) * (plan.radius + 0.3),
+    });
+  }
+
+  return {
+    plan,
+    houses,
+    mainPath,
+    branches,
+    gate: { at: gateAt, rotationY: Math.atan2(-e.x, -e.z) },
+    start: { x: e.x * (plan.radius - 1.6), z: e.z * (plan.radius - 1.6) },
+    trees,
+    bushes,
+    flowers,
+  };
+}
+
+/** True when a walker of this radius may stand at `p`. */
+export function canStand(
+  layout: ParkLayout,
+  p: Point,
+  radius = WALKER_RADIUS,
+): boolean {
+  const { plan } = layout;
+  return (
+    Math.hypot(p.x, p.z) < plan.radius - 0.7 &&
+    !inCircle(p, plan.pond, 0.2) &&
+    !plan.hills.some((h) => inCircle(p, h, -0.5)) &&
+    !layout.trees.some((t) => dist(t, p) < t.r + radius) &&
+    !layout.houses.some((h) => inHouse(h, p, radius))
+  );
+}
+
+/** Moves from `from` to `want`; when blocked, slides along x or z, or stays. */
+export function moveWalker(
+  layout: ParkLayout,
+  from: Point,
+  want: Point,
+  radius = WALKER_RADIUS,
+): Point {
+  return (
+    [want, { x: want.x, z: from.z }, { x: from.x, z: want.z }].find((q) =>
+      canStand(layout, q, radius),
+    ) ?? from
+  );
 }
 
 /** The house whose door is within reach of the point, or null. */
 export function doorNear(
-  layout: GardenLayout,
+  layout: ParkLayout,
   p: Point,
   reach = 1,
-): House | null {
-  let best: House | null = null;
+): ParkHouse | null {
+  let best: ParkHouse | null = null;
   let bestDist = reach;
   for (const h of layout.houses) {
-    const dist = Math.hypot(p.x - h.door.x, p.z - h.door.z);
-    if (dist <= bestDist) {
+    const d = dist(p, h.door);
+    if (d <= bestDist) {
       best = h;
-      bestDist = dist;
+      bestDist = d;
     }
   }
   return best;
 }
 
-/** Small seeded random generator (mulberry32): same seed, same picture. */
-export function createRng(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export interface Flower {
-  x: number;
-  z: number;
-  species: number;
-  scale: number;
-}
-
-function distToPath(path: GardenPath, p: Point): number {
-  const d = dir(path.angle);
-  const along = Math.min(path.to, Math.max(path.from, p.x * d.x + p.z * d.z));
-  return Math.hypot(p.x - d.x * along, p.z - d.z * along);
-}
-
-/** Flowers for the meadows: not on paths, not inside houses. */
-export function scatterFlowers(
-  layout: GardenLayout,
-  seed: number,
-  count: number,
-  species: number,
-): Flower[] {
-  const rnd = createRng(seed);
-  const flowers: Flower[] = [];
-  const minR = RING_OUTER + 0.4;
-  const maxR = layout.hedgeRadius - 0.5;
-  for (let tries = 0; flowers.length < count && tries < count * 40; tries++) {
-    const a = rnd() * 2 * Math.PI;
-    const r = Math.sqrt(minR * minR + rnd() * (maxR * maxR - minR * minR));
-    const p = { x: Math.cos(a) * r, z: Math.sin(a) * r };
-    const speciesIndex = Math.floor(rnd() * species);
-    const scale = 0.8 + rnd() * 0.5;
-    if (layout.paths.some((path) => distToPath(path, p) < PATH_WIDTH / 2 + 0.3))
-      continue;
-    const inHouse = layout.houses.some((h) => {
-      const { u, v } = toLocal(h, p);
-      return Math.abs(u) < h.depth / 2 + 0.4 && Math.abs(v) < h.width / 2 + 0.4;
-    });
-    if (!inHouse) flowers.push({ ...p, species: speciesIndex, scale });
-  }
-  return flowers;
-}
-
-/** Flowers inside the round bed. */
-export function scatterBed(
-  seed: number,
-  count: number,
-  species: number,
-): Flower[] {
-  const rnd = createRng(seed);
-  return Array.from({ length: count }, () => {
-    const a = rnd() * 2 * Math.PI;
-    const r = Math.sqrt(rnd()) * (BED_RADIUS - 0.25);
-    return {
-      x: Math.cos(a) * r,
-      z: Math.sin(a) * r,
-      species: Math.floor(rnd() * species),
-      scale: 0.9 + rnd() * 0.5,
-    };
-  });
+/** Waypoints from the start along the paths to the spot in front of a door (for tests). */
+export function routeToHouse(layout: ParkLayout, index: number): Point[] {
+  const h = layout.houses[index];
+  if (!h) return [];
+  const branch = layout.branches[index] ?? [];
+  const main = layout.mainPath
+    .slice(0, h.anchorStep + 1)
+    .filter((p) => dist(p, layout.gate.at) > 2.5);
+  // The branch is smoothed over anchor, approach, door: stop at the approach.
+  return [layout.start, ...main, ...branch.slice(1, BRANCH_STEPS + 1)];
 }

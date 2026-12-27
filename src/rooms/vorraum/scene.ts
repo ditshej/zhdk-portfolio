@@ -1,10 +1,11 @@
 import {
+  AmbientLight,
   BoxGeometry,
   CircleGeometry,
+  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   DoubleSide,
-  AmbientLight,
   Group,
   InstancedMesh,
   Matrix4,
@@ -13,25 +14,53 @@ import {
   MeshLambertMaterial,
   PlaneGeometry,
   Quaternion,
+  SphereGeometry,
   Vector3,
   type BufferGeometry,
   type Material,
   type Object3D,
 } from 'three';
+import type { Point } from '../../core/actions';
 import {
-  BED_RADIUS,
-  PATH_WIDTH,
-  RING_INNER,
-  RING_OUTER,
-  scatterBed,
-  scatterFlowers,
+  BRANCH_PATH_WIDTH,
+  FLOWER_RADIUS,
+  MAIN_PATH_WIDTH,
+  type Circle,
   type Flower,
-  type GardenLayout,
+  type House,
+  type ParkLayout,
 } from '../../core/garden';
 
-const SAND = 0xf0e0c8;
-const GRASS = 0xbfe3cc;
-const HEDGE = 0x6fb593;
+const C = {
+  grass: 0xbfe3cc,
+  grassDark: 0xa6d4b8,
+  hill: 0xa9dcc0,
+  plant: 0x86c9a6,
+  hedge: 0x6fb593,
+  sand: 0xf0e0c8,
+  sky: 0x9cc8e8,
+  skyLight: 0xb6d8f0,
+  wood: 0xdcb48c,
+  coralLight: 0xffc2b4,
+  petrol: 0x2e7d82,
+} as const;
+
+/**
+ * Heights of the flat layers. Every layer lies above the one below it by far
+ * more than the depth buffer can mix up, so overlapping flat shapes never flicker.
+ */
+const Y = {
+  outer: -0.02,
+  grass: 0,
+  pondRim: 0.015,
+  path: 0.02,
+  pathStrip: 0.022,
+  pondWater: 0.03,
+  flower: 0.05,
+} as const;
+/** Flowers never overlap; this tiny offset per flower is a second safety net. */
+const FLOWER_LIFT = 0.0004;
+
 // Flower species: petal colour and number of petals (circle segments).
 const SPECIES = [
   { color: 0xffc2b4, sides: 5 },
@@ -39,6 +68,7 @@ const SPECIES = [
   { color: 0xb6d8f0, sides: 8 },
   { color: 0xf5a3a3, sides: 7 },
 ] as const;
+export const FLOWER_SPECIES = SPECIES.length;
 
 const houseName = (index: number) => `house-${index}`;
 
@@ -61,11 +91,79 @@ function box(
   return m;
 }
 
-function flowerMeshes(flowers: Flower[], y: number): InstancedMesh[] {
+function disc(r: number, color: number, p: Point, y: number): Mesh {
+  const m = new Mesh(flat(new CircleGeometry(r, 40)), lambert(color));
+  m.position.set(p.x, y, p.z);
+  return m;
+}
+
+/** A path along a polyline: round joints and straight strips (a little higher). */
+function pathLine(line: readonly Point[], width: number): Group {
+  const g = new Group();
+  line.forEach((p, i) => {
+    g.add(disc(width / 2, C.sand, p, Y.path));
+    const q = line[i + 1];
+    if (!q) return;
+    const strip = new Mesh(
+      flat(new PlaneGeometry(width, Math.hypot(q.x - p.x, q.z - p.z) + 0.01)),
+      lambert(C.sand),
+    );
+    strip.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+    strip.position.set((p.x + q.x) / 2, Y.pathStrip, (p.z + q.z) / 2);
+    g.add(strip);
+  });
+  return g;
+}
+
+function tree(p: Point, round: boolean): Group {
+  const g = new Group();
+  const trunk = new Mesh(
+    new CylinderGeometry(0.18, 0.24, round ? 1.4 : 1.2, 8),
+    lambert(C.wood),
+  );
+  trunk.position.y = round ? 0.7 : 0.6;
+  const crown = new Mesh(
+    round ? new SphereGeometry(1.1, 12, 8) : new ConeGeometry(1.0, 2.4, 8),
+    lambert(round ? C.plant : C.hedge),
+  );
+  crown.position.y = round ? 2.1 : 2.3;
+  g.add(trunk, crown);
+  g.position.set(p.x, 0, p.z);
+  return g;
+}
+
+function bush(p: Point): Mesh {
+  const m = new Mesh(new SphereGeometry(1.14, 10, 6), lambert(C.hedge));
+  m.scale.y = 0.7;
+  m.position.set(p.x, 0.67, p.z);
+  return m;
+}
+
+function bench(p: Point, rotationY: number): Group {
+  const g = new Group();
+  g.add(
+    box(1.6, 0.12, 0.5, C.coralLight, 0, 0.45, 0),
+    box(1.6, 0.5, 0.1, C.coralLight, 0, 0.8, -0.25),
+    box(0.1, 0.45, 0.4, C.petrol, -0.65, 0.22, 0),
+    box(0.1, 0.45, 0.4, C.petrol, 0.65, 0.22, 0),
+  );
+  g.position.set(p.x, 0, p.z);
+  g.rotation.y = rotationY;
+  return g;
+}
+
+function hill(h: Circle): Mesh {
+  const m = new Mesh(new SphereGeometry(h.r, 28, 14), lambert(C.hill));
+  m.scale.y = 0.38;
+  m.position.set(h.x, 0, h.z);
+  return m;
+}
+
+function flowerMeshes(flowers: readonly Flower[]): InstancedMesh[] {
   return SPECIES.map((s, i) => {
     const mine = flowers.filter((f) => f.species === i);
     const mesh = new InstancedMesh(
-      flat(new CircleGeometry(0.16, s.sides)),
+      flat(new CircleGeometry(FLOWER_RADIUS, s.sides)),
       new MeshBasicMaterial({ color: s.color }),
       Math.max(mine.length, 1),
     );
@@ -73,7 +171,7 @@ function flowerMeshes(flowers: Flower[], y: number): InstancedMesh[] {
     const m = new Matrix4();
     mine.forEach((f, k) => {
       m.compose(
-        new Vector3(f.x, y, f.z),
+        new Vector3(f.x, Y.flower + k * FLOWER_LIFT, f.z),
         new Quaternion(),
         new Vector3(f.scale, 1, f.scale),
       );
@@ -83,123 +181,67 @@ function flowerMeshes(flowers: Flower[], y: number): InstancedMesh[] {
   });
 }
 
-/** Builds everything that stands in the garden (lights, ground, paths, flowers, hedge, houses, glass door). */
-export function buildGarden(layout: GardenLayout, seed: number): Group {
+/** Builds the park: lights, ground, paths, pond, hills, flowers, trees, benches, bushes, houses, glass door. */
+export function buildPark(layout: ParkLayout): Group {
+  const { plan } = layout;
   const root = new Group();
-  const add = (...o: Object3D[]) => root.add(...o);
+  root.add(new AmbientLight(0xffffff, 1.6), sun());
 
-  add(new AmbientLight(0xffffff, 1.6), sun());
-  const ground = new Mesh(
-    flat(new CircleGeometry(layout.hedgeRadius, 64)),
-    lambert(GRASS),
+  root.add(disc(45, C.grassDark, { x: 0, z: 0 }, Y.outer));
+  root.add(disc(plan.radius + 0.5, C.grass, { x: 0, z: 0 }, Y.grass));
+  root.add(pathLine(layout.mainPath, MAIN_PATH_WIDTH));
+  for (const b of layout.branches) root.add(pathLine(b, BRANCH_PATH_WIDTH));
+  root.add(
+    disc(plan.pond.r + 0.35, C.sky, plan.pond, Y.pondRim),
+    disc(plan.pond.r, C.skyLight, plan.pond, Y.pondWater),
   );
-  add(ground);
+  for (const h of plan.hills) root.add(hill(h));
+  root.add(...flowerMeshes(layout.flowers));
+  for (const t of layout.trees) root.add(tree(t, t.round));
+  for (const b of plan.benches) root.add(bench(b.at, b.rotationY));
+  for (const b of layout.bushes) root.add(bush(b));
+  for (const h of layout.houses) root.add(buildHouse(h));
+  root.add(buildGate(layout));
+  return root;
+}
 
-  // Ring path around the bed, and the paths to the houses and the entrance.
-  const ring = new Mesh(
-    flat(new CircleGeometry(RING_OUTER, 48)),
-    lambert(SAND),
+function buildHouse(h: House): Group {
+  const wall = box(h.width, 2.6, h.depth, 0xb6d8f0, h.x, 1.3, h.z, h.rotationY);
+  const top = box(
+    h.width + 0.2,
+    0.2,
+    h.depth + 0.2,
+    0xdcecf8,
+    h.x,
+    2.7,
+    h.z,
+    h.rotationY,
   );
-  ring.position.y = 0.01;
-  add(ring);
-  for (const p of layout.paths) {
-    const len = p.to - p.from + 0.2;
-    const mid = (p.from + p.to) / 2;
-    const path = new Mesh(
-      flat(new PlaneGeometry(PATH_WIDTH, len)),
-      lambert(SAND),
-    );
-    path.rotation.set(0, Math.PI / 2 - p.angle, 0);
-    path.position.set(Math.cos(p.angle) * mid, 0.02, Math.sin(p.angle) * mid);
-    // The plane lies along its local z axis after the rotation above.
-    add(path);
-  }
-
-  // Round flower bed in the middle (inside the ring path).
-  const inner = new Mesh(
-    flat(new CircleGeometry(RING_INNER, 48)),
-    lambert(GRASS),
+  const door = new Group();
+  door.position.set(h.door.x, 0, h.door.z);
+  door.rotation.y = h.rotationY;
+  // In the frame of the house, the door wall is at local -z.
+  const frame = box(1.3, 1.9, 0.1, 0xffffff, 0, 0.95, -0.02);
+  const leaf = box(1.0, 1.7, 0.12, 0x2e7d82, 0, 0.85, -0.04);
+  const knob = new Mesh(
+    new CylinderGeometry(0.06, 0.06, 0.08, 8),
+    lambert(0xd8b24a),
   );
-  inner.position.y = 0.03;
-  const rim = new Mesh(
-    new CylinderGeometry(BED_RADIUS, BED_RADIUS, 0.3, 40),
-    lambert(0xff9f8f),
-  );
-  rim.position.y = 0.15;
-  const soil = new Mesh(
-    flat(new CircleGeometry(BED_RADIUS - 0.12, 40)),
-    lambert(0xdcb48c),
-  );
-  soil.position.y = 0.31;
-  add(
-    inner,
-    rim,
-    soil,
-    ...flowerMeshes(scatterBed(seed, 28, SPECIES.length), 0.33),
-  );
+  knob.rotation.x = Math.PI / 2;
+  knob.position.set(0.3, 0.85, -0.12);
+  door.add(frame, leaf, knob);
+  const house = new Group();
+  house.name = houseName(h.index);
+  house.add(wall, top, door);
+  return house;
+}
 
-  add(...flowerMeshes(scatterFlowers(layout, seed, 170, SPECIES.length), 0.05));
-
-  for (const piece of layout.hedge) {
-    add(
-      box(
-        piece.length,
-        0.55,
-        0.6,
-        HEDGE,
-        piece.x,
-        0.275,
-        piece.z,
-        piece.rotationY,
-      ),
-    );
-  }
-
-  for (const h of layout.houses) {
-    const wall = box(
-      h.width,
-      2.6,
-      h.depth,
-      0xb6d8f0,
-      h.x,
-      1.3,
-      h.z,
-      h.rotationY,
-    );
-    const top = box(
-      h.width + 0.2,
-      0.2,
-      h.depth + 0.2,
-      0xdcecf8,
-      h.x,
-      2.7,
-      h.z,
-      h.rotationY,
-    );
-    const door = new Group();
-    door.position.set(h.door.x, 0, h.door.z);
-    door.rotation.y = h.rotationY;
-    // In the frame of the house, the door wall is at local -z.
-    const frame = box(1.3, 1.9, 0.1, 0xffffff, 0, 0.95, -0.02);
-    const leaf = box(1.0, 1.7, 0.12, 0x2e7d82, 0, 0.85, -0.04);
-    const knob = new Mesh(
-      new CylinderGeometry(0.06, 0.06, 0.08, 8),
-      lambert(0xd8b24a),
-    );
-    knob.rotation.x = Math.PI / 2;
-    knob.position.set(0.3, 0.85, -0.12);
-    door.add(frame, leaf, knob);
-    const house = new Group();
-    house.name = houseName(h.index);
-    house.add(wall, top, door);
-    add(house);
-  }
-
-  // Glass door in the hedge gap at the entrance.
+/** The glass door in the gap of the bush ring. */
+function buildGate(layout: ParkLayout): Group {
   const gate = new Group();
-  gate.position.set(layout.entrance.gate.x, 0, layout.entrance.gate.z);
-  gate.rotation.y = layout.entrance.rotationY;
-  const half = PATH_WIDTH / 2 + 0.25;
+  gate.position.set(layout.gate.at.x, 0, layout.gate.at.z);
+  gate.rotation.y = layout.gate.rotationY;
+  const half = 1.5;
   const glass = new Mesh(
     new PlaneGeometry(half * 2, 2.2),
     new MeshBasicMaterial({
@@ -218,8 +260,7 @@ export function buildGarden(layout: GardenLayout, seed: number): Group {
     box(0.14, 2.3, 0.14, 0xffffff, half, 1.15, 0),
     box(half * 2 + 0.14, 0.14, 0.14, 0xffffff, 0, 2.3, 0),
   );
-  add(gate);
-  return root;
+  return gate;
 }
 
 /** Fades one house (all its meshes) between invisible (0) and solid (1). */
