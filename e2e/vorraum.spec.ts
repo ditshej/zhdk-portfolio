@@ -480,7 +480,9 @@ async function tapHouseBody(
       const p = { x: h.x + (door.x - h.x) * t, z: h.z + (door.z - h.z) * t };
       if (await onScreen(page, p, y, 4)) {
         await tapAt(page, isMobile, p, y);
-        return;
+        // Something in front (a tree, a sign) may take the tap: try the next point.
+        await page.waitForTimeout(400);
+        if ((await state(page)).routeHouse === house) return;
       }
     }
   }
