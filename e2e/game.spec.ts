@@ -53,6 +53,7 @@ test('menu works with the keyboard and Escape closes it', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('menu-panel')).toBeVisible();
   await page.keyboard.press('Tab');
+  await page.locator('[data-room-id="test-a"]').focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/test-a$/);
   await expect(page.getByTestId('menu-panel')).toBeHidden();

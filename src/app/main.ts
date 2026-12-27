@@ -98,7 +98,8 @@ const projects = new ProjectsOverlay({
 });
 
 function syncRoomFromHash(): void {
-  const room = game.switchRoom(roomIdFromHash(window.location.hash));
+  const previous = game.currentRoom?.id ?? null;
+  const room = game.switchRoom(roomIdFromHash(window.location.hash), previous);
   // Unknown ids are corrected in the URL without adding a history entry.
   if (roomIdFromHash(window.location.hash) !== room.id) {
     history.replaceState(null, '', hashForRoom(room.id));
@@ -109,6 +110,10 @@ function syncRoomFromHash(): void {
 
 window.addEventListener('hashchange', syncRoomFromHash);
 game.onNotice = (keys) => menu.setNotice(keys);
+game.onNavigate = (id) => {
+  if (roomIdFromHash(window.location.hash) !== id)
+    window.location.hash = hashForRoom(id);
+};
 bindKeyboard(game.actions, () => menu.isOpen || projects.isOpen);
 syncRoomFromHash();
 game.start();

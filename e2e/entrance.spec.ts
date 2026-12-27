@@ -207,11 +207,11 @@ test('click/tap: the ghost walks to a door, the hint shows in English, then goes
     else await page.mouse.click(at.x, at.y);
   };
   const s = await state(page);
-  const door = s.houses[1];
+  const door = s.houses[0];
   if (!door) throw new Error('no door');
   await click(door.approach);
   await expect(page.getByTestId('door-hint')).toHaveText(
-    'Project 2 – Opening soon',
+    'Project 1 – Opening soon',
     { timeout: 15_000 },
   );
   expect((await state(page)).room).toBe('entrance');
@@ -521,7 +521,8 @@ async function pickProject(page: Page, house: number) {
   await page.locator(`[data-pick="house:${house}"]`).click();
 }
 
-for (const house of [0, 1, 2, 3, 4]) {
+// House 2 (index 1) opens a room; see hub-optcg.spec.ts.
+for (const house of [0, 2, 3, 4]) {
   test(`picking house ${house + 1} in the Projects list walks the ghost along the paths to its door`, async ({
     page,
   }) => {

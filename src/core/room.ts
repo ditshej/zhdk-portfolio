@@ -17,6 +17,10 @@ export interface RoomContext {
   text(key: TranslationKey): string;
   /** Calls `listener` after each language change; returns the function that stops it. */
   onLocale(listener: () => void): () => void;
+  /** Room the visitor came from (null on a direct load); lets a room place the walker at the door. */
+  arrivedFrom: string | null;
+  /** Leaves for another room (changes the URL hash). */
+  goTo(roomId: string): void;
   /** Shows a short notice made of these keys (joined by the menu), or hides it with null. */
   setNotice(keys: readonly TranslationKey[] | null): void;
 }
@@ -41,4 +45,8 @@ export interface RoomModule {
   id: string;
   titleKey: TranslationKey;
   create(): Room;
+  /** Handheld picture (160×144 game pixels, whole-number scale, calm border) instead of the full window. */
+  pixelView?: boolean;
+  /** Menu entry that leads out of the room: target room id and label key. */
+  exitTo?: { room: string; labelKey: TranslationKey };
 }

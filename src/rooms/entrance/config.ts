@@ -9,7 +9,7 @@ export interface EntranceHouse extends HouseInput {
  * The houses of the park. One entry more is one house more: the branch path,
  * the door and the layout of the rest are computed from `spot`
  * (`anchor` = control point of `PARK.path`, `angle` in degrees, `distance`).
- * `targetRoom` stays empty until the project rooms exist; the door then stays closed.
+ * `targetRoom` is the id of the room the door opens; without it the door stays closed.
  */
 export const HOUSES: readonly EntranceHouse[] = [
   {
@@ -18,6 +18,7 @@ export const HOUSES: readonly EntranceHouse[] = [
   },
   {
     titleKey: 'house.project2.title',
+    targetRoom: 'hub-optcg',
     spot: { anchor: 2, angle: 330, distance: 6 },
   },
   {

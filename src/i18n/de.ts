@@ -20,6 +20,8 @@ export const de: Messages = {
   'room.test-a.title': 'Testraum A',
   'room.test-b.title': 'Testraum B',
   'room.entrance.title': 'Vorraum',
+  'room.hub-optcg.title': 'hub.optcg.ch',
+  'room.hub-optcg.back': 'Zurück zum Vorraum',
   'house.project1.title': 'Projekt 1',
   'house.project2.title': 'Projekt 2',
   'house.project3.title': 'Projekt 3',

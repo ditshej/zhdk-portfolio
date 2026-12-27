@@ -17,6 +17,10 @@ import type { RoomRegistry } from '../core/registry';
 import type { Room, RoomModule } from '../core/room';
 import { CAMERA_OFFSET } from '../core/occlusion';
 import { CameraRig, parkOverhang, viewSize, type View } from '../core/camera';
+import { TILE_PX, VIEW_COLS, VIEW_ROWS, pixelScale } from '../core/tilegrid';
+
+/** Space kept free above and below the handheld picture for the top bar and the hint. */
+const PIXEL_MARGIN = 112;
 
 const BACKGROUND = 0xf6efe4;
 
@@ -33,10 +37,15 @@ export class Game {
   private roomModule: RoomModule | null = null;
   /** Set by the entry: shows or hides the room notice. */
   onNotice: (keys: readonly TranslationKey[] | null) => void = () => {};
+  /** Set by the entry: leaves for another room (changes the URL hash). */
+  onNavigate: (id: string) => void = () => {};
   private i18n: I18n | null = null;
   private view: View = viewSize(1);
   private readonly rig = new CameraRig(viewSize(1));
   private cameraBounds: number | null = null;
+  /** Handheld mode: the room sets the camera focus itself (tile units, top-down). */
+  private pixel = false;
+  private readonly pixelFocus = { x: 0, z: 0 };
   private readonly focusVec = new Vector3();
   private last = 0;
   /** Simulation speed factor (1 = real time). Only the dev/e2e test hook changes it. */
@@ -77,20 +86,32 @@ export class Game {
   }
 
   /** Mounts the room with this id; unknown ids lead to the start room. Returns the active room. */
-  switchRoom(id: string | null): RoomModule {
+  switchRoom(id: string | null, from: string | null = null): RoomModule {
     const next = this.registry.resolve(id);
     if (this.roomModule?.id === next.id) return next;
     this.room?.unmount();
     this.onNotice(null);
     this.actions.setTarget(null);
+    // A key still held while a door was passed must not carry the walker on in the next room.
+    this.actions.releaseAll();
     this.rig.reset();
     this.cameraBounds = null;
     this.room = next.create();
     this.roomModule = next;
+    this.pixel = next.pixelView === true;
+    this.canvas?.parentElement?.toggleAttribute('data-pixel', this.pixel);
+    this.resize();
     this.room.mount({
       scene: this.scene,
       clearTarget: () => this.actions.clearTarget(),
+      arrivedFrom: from,
+      goTo: (roomId) => this.onNavigate(roomId),
       setCameraFocus: (p: Point, snap = false) => {
+        if (this.pixel) {
+          this.pixelFocus.x = p.x;
+          this.pixelFocus.z = p.z;
+          return;
+        }
         this.rig.wanted = p;
         if (snap) {
           this.rig.snap();
@@ -137,7 +158,7 @@ export class Game {
   }
 
   debugState(): Record<string, unknown> {
-    const focus = { ...this.rig.focus };
+    const focus = this.pixel ? { ...this.pixelFocus } : { ...this.rig.focus };
     return {
       room: this.roomModule?.id ?? null,
       shadows: this.shadowsOn,
@@ -146,7 +167,7 @@ export class Game {
         focus,
         view: this.view,
         overhang:
-          this.cameraBounds === null
+          this.pixel || this.cameraBounds === null
             ? 0
             : parkOverhang(focus, this.view, this.cameraBounds),
         maxStep: this.rig.maxStep,
@@ -188,6 +209,8 @@ export class Game {
 
   /** Screen position of a world point (`y` = height, 0 = floor) in client pixels (for tests). */
   project(x: number, z: number, y = 0): { x: number; y: number } {
+    // The camera may have moved since the last frame (e.g. after a teleport).
+    this.placeCamera();
     const v = new Vector3(x, y, z).project(this.camera);
     const rect = this.canvas?.getBoundingClientRect();
     const left = rect?.left ?? 0;
@@ -198,6 +221,15 @@ export class Game {
   }
 
   private placeCamera(): void {
+    if (this.pixel) {
+      const { x, z } = this.pixelFocus;
+      this.camera.up.set(0, 0, -1);
+      this.camera.position.set(x, 50, z);
+      this.camera.lookAt(x, 0, z);
+      this.camera.updateMatrixWorld();
+      return;
+    }
+    this.camera.up.set(0, 1, 0);
     const f = this.focusVec.set(this.rig.focus.x, 0, this.rig.focus.z);
     this.camera.position.set(
       f.x + CAMERA_OFFSET.x,
@@ -211,6 +243,27 @@ export class Game {
   private readonly resize = (): void => {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    if (this.pixel) {
+      // Handheld picture: 160×144 game pixels, one tile = 1 world unit, whole-number scale.
+      const k = pixelScale(w, h - PIXEL_MARGIN);
+      this.camera.left = -VIEW_COLS / 2;
+      this.camera.right = VIEW_COLS / 2;
+      this.camera.top = VIEW_ROWS / 2;
+      this.camera.bottom = -VIEW_ROWS / 2;
+      this.camera.updateProjectionMatrix();
+      this.renderer?.setPixelRatio(1);
+      this.renderer?.setSize(VIEW_COLS * TILE_PX, VIEW_ROWS * TILE_PX, false);
+      if (this.canvas) {
+        this.canvas.style.width = `${VIEW_COLS * TILE_PX * k}px`;
+        this.canvas.style.height = `${VIEW_ROWS * TILE_PX * k}px`;
+      }
+      return;
+    }
+    if (this.canvas) {
+      this.canvas.style.width = '';
+      this.canvas.style.height = '';
+    }
+    this.renderer?.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.view = viewSize(w / h);
     this.rig.setView(this.view);
     const { width, height } = this.view;
@@ -224,6 +277,7 @@ export class Game {
 
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (!this.canvas) return;
+    this.placeCamera();
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new Vector2(
       ((event.clientX - rect.left) / rect.width) * 2 - 1,
