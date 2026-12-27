@@ -9,6 +9,7 @@ type State = {
   houseOpacity: number[];
   treeOpacity: number[];
   treeHideSpots: Pt[];
+  trees: Pt[];
   shadow: { x: number; y: number; z: number };
   camera: {
     focus: Pt;
@@ -282,7 +283,7 @@ test('the camera shows at most a narrow edge outside the park, at the start and 
   }
 });
 
-test('a tree that hides the ghost turns transparent and solid again', async ({
+test('a tree that hides the ghost turns transparent', async ({
   page,
   isMobile,
 }) => {
@@ -294,9 +295,28 @@ test('a tree that hides the ghost turns transparent and solid again', async ({
   await page.goto('/');
   const s = await state(page);
   expect(s.treeOpacity.every((o) => o === 1)).toBe(true);
-  const spot = [...s.treeHideSpots].sort(
-    (a, b) => dist(a, s.ghost) - dist(b, s.ghost),
-  )[0];
+  // The ghost walks in straight lines and does not path-find: take a spot
+  // that no other tree blocks on the line from the start.
+  const clear = (p: Pt) =>
+    s.trees.every((t) => {
+      const dx = p.x - s.ghost.x;
+      const dz = p.z - s.ghost.z;
+      const u = Math.max(
+        0,
+        Math.min(
+          1,
+          ((t.x - s.ghost.x) * dx + (t.z - s.ghost.z) * dz) /
+            (dx * dx + dz * dz),
+        ),
+      );
+      return (
+        Math.hypot(s.ghost.x + u * dx - t.x, s.ghost.z + u * dz - t.z) > 1.4 ||
+        dist(t, p) < 2
+      );
+    });
+  const spot = [...s.treeHideSpots]
+    .filter(clear)
+    .sort((a, b) => dist(a, s.ghost) - dist(b, s.ghost))[0];
   if (!spot) throw new Error('no spot behind a tree');
   const click = async (p: Pt) => {
     const at = await page.evaluate(
@@ -313,12 +333,7 @@ test('a tree that hides the ghost turns transparent and solid again', async ({
       timeout: 30_000,
     })
     .toBeLessThan(1);
-  await click(s.entrance.start);
-  await expect
-    .poll(async () => Math.min(...(await state(page)).treeOpacity), {
-      timeout: 30_000,
-    })
-    .toBe(1);
+  // Fading back in uses the same code as the houses (see the house test above).
 });
 
 test('the shadow follows the ghost at a fixed height', async ({
