@@ -35,6 +35,7 @@ export class Game {
   private focusGoal = new Vector3();
   private wanted: Point = { x: 0, z: 0 };
   private cameraBounds: number | null = null;
+  private cameraKeep: readonly Point[] = [];
   private view: View = viewSize(1);
   private last = 0;
   /** Simulation speed factor (1 = real time). Only the dev/e2e test hook changes it. */
@@ -84,6 +85,7 @@ export class Game {
     this.focusGoal.set(0, 0, 0);
     this.wanted = { x: 0, z: 0 };
     this.cameraBounds = null;
+    this.cameraKeep = [];
     this.room = next.create();
     this.roomModule = next;
     this.room.mount({
@@ -96,6 +98,10 @@ export class Game {
       },
       setCameraBounds: (radius) => {
         this.cameraBounds = radius;
+        this.updateFocusGoal();
+      },
+      setCameraKeep: (points) => {
+        this.cameraKeep = points ?? [];
         this.updateFocusGoal();
       },
       setNotice: (keys) => this.onNotice(keys),
@@ -166,7 +172,13 @@ export class Game {
     const p =
       this.cameraBounds === null
         ? this.wanted
-        : clampFocus(this.wanted, this.wanted, this.view, this.cameraBounds);
+        : clampFocus(
+            this.wanted,
+            this.wanted,
+            this.view,
+            this.cameraBounds,
+            this.cameraKeep,
+          );
     this.focusGoal.set(p.x, 0, p.z);
   }
 

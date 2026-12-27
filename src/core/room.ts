@@ -11,6 +11,8 @@ export interface RoomContext {
   setCameraFocus(point: Point, snap?: boolean): void;
   /** Round bounds of the floor (radius around the origin): the camera stays inside, up to a narrow edge. */
   setCameraBounds(radius: number | null): void;
+  /** Floor points (a house at the ghost's door) that must stay in view, even past the bounds; null clears them. */
+  setCameraKeep(points: readonly Point[] | null): void;
   /** Translates a key into the active language. */
   text(key: TranslationKey): string;
   /** Calls `listener` after each language change; returns the function that stops it. */
