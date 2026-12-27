@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
+import { FLOWER_SEED, HOUSES, PARK } from '../rooms/vorraum/config';
 import {
-  BED_RADIUS,
-  ENTRANCE_ANGLE,
-  PATH_WIDTH,
-  constrain,
+  BRANCH_PATH_WIDTH,
+  FLOWER_RADIUS,
+  MAIN_PATH_WIDTH,
+  canStand,
+  createRng,
   doorNear,
   housesOverlap,
-  layoutGarden,
-  scatterBed,
-  scatterFlowers,
-  createRng,
+  inHouse,
+  layoutPark,
+  moveWalker,
+  polylineDist,
+  routeToHouse,
+  segDist,
+  smooth,
   type HouseInput,
+  type ParkLayout,
 } from './garden';
 
 function at<T>(list: readonly T[], i: number): T {
@@ -19,165 +25,244 @@ function at<T>(list: readonly T[], i: number): T {
   return item;
 }
 
-const houses = (n: number): HouseInput[] =>
-  Array.from({ length: n }, (_, i) => ({ titleKey: `house.${i + 1}` }));
+const layout = layoutPark(PARK, HOUSES, FLOWER_SEED);
+const dist = (a: { x: number; z: number }, b: { x: number; z: number }) =>
+  Math.hypot(a.x - b.x, a.z - b.z);
 
-describe.each([1, 5, 8, 12])('layout for %i houses', (n) => {
-  const layout = layoutGarden(houses(n));
+/** A 6th house (test data), placed on the free side of the main path. */
+const SIXTH: HouseInput = {
+  titleKey: 'house.test6',
+  spot: { anchor: 10, angle: 20, distance: 6 },
+};
 
-  it('has N+1 paths with equal angles', () => {
-    expect(layout.paths).toHaveLength(n + 1);
-    const step = (2 * Math.PI) / (n + 1);
-    for (let i = 1; i < layout.paths.length; i++) {
-      const diff =
-        (at(layout.paths, i).angle - at(layout.paths, i - 1).angle) %
-        (2 * Math.PI);
-      expect(diff).toBeCloseTo(step);
-    }
-    expect(layout.meadows).toHaveLength(n + 1);
+describe('flowers', () => {
+  it('are the same for the same seed', () => {
+    expect(layoutPark(PARK, HOUSES, FLOWER_SEED).flowers).toEqual(
+      layout.flowers,
+    );
+    expect(createRng(1)()).toBe(createRng(1)());
   });
 
-  it('keeps all houses apart', () => {
-    for (let i = 0; i < n; i++)
-      for (let j = i + 1; j < n; j++)
-        expect(housesOverlap(at(layout.houses, i), at(layout.houses, j))).toBe(
-          false,
+  it('exist in good numbers and use every species', () => {
+    expect(layout.flowers.length).toBeGreaterThan(150);
+    for (let s = 0; s < 4; s++) {
+      expect(layout.flowers.some((f) => f.species === s)).toBe(true);
+    }
+  });
+
+  it('never overlap: distance is at least the sum of both radii', () => {
+    const fs = layout.flowers;
+    for (let i = 0; i < fs.length; i++) {
+      for (let j = i + 1; j < fs.length; j++) {
+        const a = at(fs, i);
+        const b = at(fs, j);
+        expect(dist(a, b)).toBeGreaterThanOrEqual(
+          FLOWER_RADIUS * (a.scale + b.scale),
         );
-  });
-
-  it('turns every door to the middle', () => {
-    for (const h of layout.houses) {
-      const toMiddle = { x: -h.door.x, z: -h.door.z };
-      const out = { x: h.door.x - h.x, z: h.door.z - h.z };
-      // The door sits on the inner wall: its offset from the house points to the middle.
-      expect(out.x * toMiddle.z - out.z * toMiddle.x).toBeCloseTo(0);
-      expect(out.x * toMiddle.x + out.z * toMiddle.z).toBeGreaterThan(0);
-      expect(Math.hypot(h.approach.x, h.approach.z)).toBeLessThan(
-        Math.hypot(h.door.x, h.door.z),
-      );
+      }
     }
   });
 
-  it('puts the entrance at the front, towards the camera', () => {
-    const { gate, start } = layout.entrance;
-    expect(layout.entrance.angle).toBeCloseTo(ENTRANCE_ANGLE);
-    expect(gate.x).toBeGreaterThan(0);
-    expect(gate.z).toBeGreaterThan(0);
-    expect(gate.x).toBeCloseTo(gate.z);
-    expect(Math.hypot(start.x, start.z)).toBeLessThan(
-      Math.hypot(gate.x, gate.z),
-    );
+  it('never lie on a path, the pond, a hill, a house or a tree', () => {
+    for (const f of layout.flowers) {
+      const r = FLOWER_RADIUS * f.scale;
+      expect(polylineDist(f, layout.mainPath)).toBeGreaterThanOrEqual(
+        MAIN_PATH_WIDTH / 2 + r,
+      );
+      for (const b of layout.branches) {
+        expect(polylineDist(f, b)).toBeGreaterThanOrEqual(
+          BRANCH_PATH_WIDTH / 2 + r,
+        );
+      }
+      expect(dist(f, PARK.pond)).toBeGreaterThanOrEqual(PARK.pond.r + r);
+      for (const h of PARK.hills) {
+        expect(dist(f, h)).toBeGreaterThanOrEqual(h.r + r);
+      }
+      for (const h of layout.houses) expect(inHouse(h, f, r)).toBe(false);
+      for (const t of layout.trees) {
+        expect(dist(f, t)).toBeGreaterThanOrEqual(t.r + r);
+      }
+      expect(Math.hypot(f.x, f.z)).toBeLessThan(PARK.radius);
+    }
+  });
+});
+
+describe('park layout', () => {
+  it('has one house per entry with a branch path and a door', () => {
+    expect(layout.houses).toHaveLength(HOUSES.length);
+    expect(layout.branches).toHaveLength(HOUSES.length);
+    layout.houses.forEach((h, i) => {
+      expect(h.index).toBe(i);
+      expect(h.titleKey).toBe(at(HOUSES, i).titleKey);
+      const branch = at(layout.branches, i);
+      expect(dist(at(branch, 0), h.anchor)).toBeCloseTo(0);
+      expect(dist(at(branch, branch.length - 1), h.door)).toBeCloseTo(0);
+    });
   });
 
-  it('leaves a gap in the hedge at the entrance only', () => {
-    const near = layout.hedge.filter(
-      (p) =>
-        Math.hypot(p.x - layout.entrance.gate.x, p.z - layout.entrance.gate.z) <
-        PATH_WIDTH / 2,
-    );
-    expect(near).toHaveLength(0);
-    expect(layout.hedge.length).toBeGreaterThan(10);
+  it('keeps houses apart and out of pond and hills', () => {
+    for (const l of [layout, layoutPark(PARK, [...HOUSES, SIXTH], 1)]) {
+      for (const a of l.houses) {
+        for (const b of l.houses) {
+          if (a.index < b.index) expect(housesOverlap(a, b)).toBe(false);
+        }
+        const mid = { x: a.x, z: a.z };
+        expect(dist(mid, PARK.pond)).toBeGreaterThan(PARK.pond.r + 2);
+        for (const h of PARK.hills) expect(dist(mid, h)).toBeGreaterThan(h.r);
+        expect(Math.hypot(a.x, a.z)).toBeLessThan(PARK.radius - 2);
+      }
+    }
+  });
+
+  it('turns every door towards its branch path', () => {
+    for (const h of layout.houses) {
+      expect(dist(h.door, h.anchor)).toBeLessThan(dist(h, h.anchor));
+      expect(dist(h.approach, h.anchor)).toBeLessThan(dist(h.door, h.anchor));
+    }
+  });
+
+  it('puts the glass door at the front and the start just behind it', () => {
+    const { gate } = layout;
+    expect(gate.at.x).toBeGreaterThan(0);
+    expect(gate.at.x).toBeCloseTo(gate.at.z);
+    expect(dist(layout.start, gate.at)).toBeCloseTo(1.6);
+    expect(canStand(layout, layout.start)).toBe(true);
+  });
+
+  it('leaves a gap in the ring of bushes at the glass door only', () => {
+    expect(layout.bushes.length).toBeGreaterThan(50);
+    for (const b of layout.bushes) {
+      expect(dist(b, layout.gate.at)).toBeGreaterThan(1.5);
+    }
+  });
+
+  it('keeps trees off paths and houses', () => {
+    expect(layout.trees.length).toBeGreaterThan(10);
+    for (const t of layout.trees) {
+      expect(polylineDist(t, layout.mainPath)).toBeGreaterThan(
+        MAIN_PATH_WIDTH / 2,
+      );
+      for (const h of layout.houses) expect(inHouse(h, t)).toBe(false);
+    }
   });
 });
 
 describe('configuration', () => {
-  it('5 houses give 6 paths, one more entry gives 7', () => {
-    expect(layoutGarden(houses(5)).paths).toHaveLength(6);
-    expect(layoutGarden(houses(6)).paths).toHaveLength(7);
-  });
-  it('grows the garden with the number of houses', () => {
-    expect(layoutGarden(houses(12)).hedgeRadius).toBeGreaterThan(
-      layoutGarden(houses(5)).hedgeRadius,
-    );
+  it('a 6th entry gives a 6th house with path and door, no other change', () => {
+    const l = layoutPark(PARK, [...HOUSES, SIXTH], FLOWER_SEED);
+    expect(l.houses).toHaveLength(6);
+    expect(l.branches).toHaveLength(6);
+    const h = at(l.houses, 5);
+    expect(h.titleKey).toBe('house.test6');
+    expect(doorNear(l, h.approach)?.index).toBe(5);
+    expect(canStand(l, h.approach)).toBe(true);
+    for (const other of l.houses.slice(0, 5)) {
+      expect(housesOverlap(h, other)).toBe(false);
+    }
   });
   it('keeps the optional target room', () => {
-    const l = layoutGarden([{ titleKey: 'a', targetRoom: 'room-a' }]);
+    const l = layoutPark(
+      PARK,
+      [{ titleKey: 'a', targetRoom: 'room-a', spot: SIXTH.spot }],
+      1,
+    );
     expect(at(l.houses, 0).targetRoom).toBe('room-a');
   });
   it('works without any house', () => {
-    expect(layoutGarden([]).paths).toHaveLength(1);
+    const l = layoutPark(PARK, [], 1);
+    expect(l.houses).toHaveLength(0);
+    expect(l.mainPath.length).toBeGreaterThan(10);
+  });
+  it('limits an anchor outside the path to the path', () => {
+    const l = layoutPark(
+      PARK,
+      [{ titleKey: 'a', spot: { anchor: 99, angle: 0, distance: 5 } }],
+      1,
+    );
+    expect(at(l.houses, 0).anchorStep).toBe(
+      PARK.path.length * 6, // last control point
+    );
+    const first = layoutPark(
+      PARK,
+      [{ titleKey: 'a', spot: { anchor: -3, angle: 0, distance: 5 } }],
+      1,
+    );
+    expect(at(first.houses, 0).anchorStep).toBe(6);
   });
 });
 
 describe('walking', () => {
-  const layout = layoutGarden(houses(5));
-  it('keeps the walker out of the bed, the houses and the hedge', () => {
-    const inBed = constrain(layout, { x: 0.1, z: 0 });
-    expect(Math.hypot(inBed.x, inBed.z)).toBeGreaterThanOrEqual(BED_RADIUS);
+  it('keeps the walker out of houses, the pond, trees and the bush ring', () => {
     const h = at(layout.houses, 0);
-    const inHouse = constrain(layout, { x: h.x, z: h.z });
-    expect(Math.hypot(inHouse.x - h.x, inHouse.z - h.z)).toBeGreaterThan(1.4);
-    const far = constrain(layout, { x: 100, z: 100 });
-    expect(Math.hypot(far.x, far.z)).toBeLessThan(layout.hedgeRadius);
+    expect(canStand(layout, { x: h.x, z: h.z })).toBe(false);
+    expect(canStand(layout, PARK.pond)).toBe(false);
+    expect(canStand(layout, at(layout.trees, 0))).toBe(false);
+    expect(canStand(layout, { x: 100, z: 100 })).toBe(false);
+    expect(canStand(layout, { x: PARK.hills[0]?.x ?? 0, z: 5 })).toBe(false);
   });
-  it('lets the walker stand at the door', () => {
-    const h = at(layout.houses, 2);
-    const p = constrain(layout, h.approach);
-    expect(p.x).toBeCloseTo(h.approach.x);
-    expect(p.z).toBeCloseTo(h.approach.z);
+  it('lets the walker stand in front of every door', () => {
+    for (const h of layout.houses)
+      expect(canStand(layout, h.approach)).toBe(true);
+  });
+  it('moves freely, slides along an obstacle and stays when boxed in', () => {
+    const from = layout.start;
+    const free = { x: from.x - 0.1, z: from.z - 0.1 };
+    expect(moveWalker(layout, from, free)).toEqual(free);
+    const out = { x: 100, z: from.z };
+    expect(moveWalker(layout, from, out)).toEqual(from);
+    const blocked = at(layout.houses, 0);
+    const near = {
+      x: blocked.approach.x,
+      z: blocked.approach.z,
+    };
+    const into = { x: blocked.x, z: blocked.z };
+    const slid = moveWalker(layout, near, into);
+    expect(canStand(layout, slid)).toBe(true);
   });
   it('finds the door in reach and nothing elsewhere', () => {
     const h = at(layout.houses, 3);
     expect(doorNear(layout, h.approach)?.index).toBe(3);
-    expect(doorNear(layout, layout.entrance.start)).toBeNull();
+    expect(doorNear(layout, layout.start)).toBeNull();
   });
 });
 
-describe('walking at corners and doors', () => {
-  for (const n of [5, 8]) {
-    const layout = layoutGarden(houses(n));
-    const max = layout.hedgeRadius - 0.5;
-    it(`keeps the walker inside the hedge at every house corner (N=${n})`, () => {
-      for (const h of layout.houses) {
-        for (let gx = -4; gx <= 4; gx += 0.25) {
-          for (let gz = -4; gz <= 4; gz += 0.25) {
-            const p = constrain(layout, { x: h.x + gx, z: h.z + gz });
-            const r = Math.hypot(p.x, p.z);
-            expect(r).toBeLessThanOrEqual(max + 1e-6);
-            expect(r).toBeGreaterThanOrEqual(BED_RADIUS + 0.35 - 1e-6);
-          }
-        }
-      }
-    });
-    it(`shows no door hint on the ring path (N=${n})`, () => {
-      for (const path of layout.paths) {
-        for (let a = -0.5; a <= 0.5; a += 0.05) {
-          const ang = path.angle + a;
-          const p = { x: Math.cos(ang) * 3.2, z: Math.sin(ang) * 3.2 };
-          expect(doorNear(layout, p)).toBeNull();
-        }
-      }
-    });
-  }
-  it('pushes the exact middle out of the bed', () => {
-    const layout = layoutGarden(houses(5));
-    const p = constrain(layout, { x: 0, z: 0 });
-    expect(Math.hypot(p.x, p.z)).toBeGreaterThanOrEqual(
-      BED_RADIUS + 0.35 - 1e-9,
+describe('routes', () => {
+  const walkable = (l: ParkLayout) =>
+    l.houses.every((h) =>
+      routeToHouse(l, h.index).every((p) => canStand(l, p)),
     );
+  it('lead from the start to every door over free ground', () => {
+    expect(walkable(layout)).toBe(true);
+    for (const h of layout.houses) {
+      const route = routeToHouse(layout, h.index);
+      expect(dist(at(route, 0), layout.start)).toBeCloseTo(0);
+      expect(dist(at(route, route.length - 1), h.approach)).toBeCloseTo(0);
+    }
+  });
+  it('are empty for an unknown house', () => {
+    expect(routeToHouse(layout, 99)).toEqual([]);
   });
 });
 
-describe('flowers', () => {
-  const layout = layoutGarden(houses(5));
-  it('are the same for the same seed', () => {
-    expect(scatterFlowers(layout, 7, 50, 4)).toEqual(
-      scatterFlowers(layout, 7, 50, 4),
-    );
-    expect(createRng(1)()).toBe(createRng(1)());
+describe('geometry helpers', () => {
+  it('smooths through the control points', () => {
+    const pts = [
+      { x: 0, z: 0 },
+      { x: 5, z: 0 },
+      { x: 5, z: 5 },
+    ];
+    const s = smooth(pts, 4);
+    expect(s).toHaveLength(9);
+    expect(at(s, 4)).toEqual(pts[1]);
+    expect(at(s, 8)).toEqual(pts[2]);
   });
-  it('stay off the paths and out of the houses', () => {
-    const flowers = scatterFlowers(layout, 7, 150, 4);
-    expect(flowers.length).toBeGreaterThan(100);
-    for (const f of flowers) {
-      expect(f.species).toBeLessThan(4);
-      for (const h of layout.houses)
-        expect(Math.hypot(f.x - h.x, f.z - h.z)).toBeGreaterThan(1.5);
-    }
-  });
-  it('fill the bed', () => {
-    for (const f of scatterBed(3, 20, 4)) {
-      expect(Math.hypot(f.x, f.z)).toBeLessThan(BED_RADIUS);
-    }
+  it('measures distances to segments and lines', () => {
+    const a = { x: 0, z: 0 };
+    const b = { x: 4, z: 0 };
+    expect(segDist({ x: 2, z: 3 }, a, b)).toBeCloseTo(3);
+    expect(segDist({ x: 7, z: 0 }, a, b)).toBeCloseTo(3);
+    expect(segDist({ x: 1, z: 1 }, a, a)).toBeCloseTo(Math.SQRT2);
+    expect(polylineDist({ x: 2, z: 3 }, [a, b])).toBeCloseTo(3);
+    expect(polylineDist({ x: 2, z: 3 }, [])).toBe(Infinity);
   });
 });

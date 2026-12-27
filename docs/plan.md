@@ -48,22 +48,20 @@ The first real room of the portfolio game: an open inner garden as the entrance 
 
 - **Tech:** room module `src/rooms/vorraum/` on the foundation (Three.js, TypeScript, iso camera, actions instead of keys).
 - **Look:** pastel 3g per `docs/element-library.md` (doors petrol, accents coral, plants `#86c9a6`, floors cream/sand).
-- **Layout:**
-  - Entrance with a glass door.
-  - Centre: round flower bed with a ring path around it.
-  - From the ring path one path leads to every house door, plus one path to the entrance. Start: 5 houses → 6 paths.
-  - Between the paths: flower meadows with different flowers.
-- **Scalable:** houses are a list in a configuration. The layout is computed from it (path angles, position of houses and doors, shape of meadows, garden size). One more house = one more entry, no other code change.
+- **Layout (changed 2026-12-27, DIT-1041/DIT-1042: park instead of ring garden, variant C):**
+  - A landscape park inside a round ring of bushes, with a glass door in a gap of the ring at the front.
+  - A winding main path leads from the glass door through the park. A branch path leaves it for every house door.
+  - Pond, hills, groups of trees and benches between the paths; flowers in patches.
+  - No flowers on paths, pond, hills, houses or trees, and no two flowers overlap (otherwise flat shapes at the same height flicker, z-fighting). Flat layers lie at fixed, different heights.
 - **Start room:** the Vorraum becomes the start room. It is "temporary": content and houses can change later.
 - **Languages DE/EN:** all texts (room title, house names, hints) are translation keys.
 - **Devices:** desktop (keyboard, click) and phone (tap).
 - **Character:** the ghost (replaces the placeholder cube of the foundation). Camera, controls and doors follow it.
 - **House door (while no project rooms exist):** the door stays closed. When the ghost reaches the door, a short hint shows the house name and "Bald geöffnet" (EN: "Opening soon"). The hint disappears when the ghost walks away. Later the door leads into the project room; for this every house has an optional target room field in the configuration.
 - **House names:** placeholders "Projekt 1" to "Projekt 5" (EN: "Project 1" to "Project 5") as translation keys. Real names come later in the configuration.
-- **Start position:** on first load the ghost already stands in the garden, on the entrance path just behind the glass door, facing the centre. The glass door is visible behind it.
-- **Angles:** paths are spaced at equal angles around the centre (60° for 6 paths). The entrance is at the front (towards the camera), the houses in a circle behind it. The garden radius grows with the number of houses so that houses never touch.
-- **Border:** a low hedge closes the garden between the houses. No roof (open sky).
-- **Flowers:** 3–4 flower types in pastel colours, randomly placed with a fixed seed (same picture on every load). Simple, flat shapes (good performance on phones).
+- **Start position:** on first load the ghost already stands in the garden, on the path just behind the glass door, facing into the park. The glass door is visible behind it.
+- **Border:** a ring of bushes closes the park. The entrance is at the front (towards the camera). No roof (open sky).
+- **Flowers:** 3–4 flower types in pastel colours, randomly placed with a fixed seed (same picture on every load), never overlapping. Simple, flat shapes (good performance on phones).
 - **Camera:** iso camera as in the foundation. It follows the character when the garden is larger than the screen.
 - **Test rooms:** `test-a` and `test-b` stay for tests only, not in the visitor menu (or are removed when no longer needed).
 
@@ -75,8 +73,8 @@ The first real room of the portfolio game: an open inner garden as the entrance 
 
 ## Acceptance criteria (checked automatically)
 
-- Unit tests (Vitest) for the layout computation: for N = 1, 5, 8, 12 houses there are N+1 paths at equal angles; no two houses overlap; every door faces the centre; the entrance is at the front.
-- A configuration with 5 houses gives 6 paths; one more entry gives 7 paths without any other code change.
+- Unit tests (Vitest) for the layout computation: no two houses overlap; every door faces its branch path; the entrance is at the front; no two flowers overlap and none lies on a path, pond, hill, house or tree.
+- A configuration with 5 houses gives 5 branch paths; one more entry gives a 6th house with path and door without any other code change.
 - Playwright: the Vorraum is the start room; the ghost starts on the entrance path behind the glass door; the character reaches a house door by keyboard and by click/tap; at the door the hint with house name and "Bald geöffnet" appears, the door stays closed and the room does not change; when the ghost walks away, the hint disappears.
 - DE/EN: all new texts in both languages (type check).
 - CI job `quality` green; the coverage gate also covers the new layout logic in `src/core` (or a folder tested the same way).

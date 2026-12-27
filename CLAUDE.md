@@ -18,7 +18,7 @@ Portfolio website for the ZHdK application (Bachelor Game Design). Domain: zhdk-
 
 - `src/core/`: pure logic, no DOM/WebGL (actions, room interface, registry, router, iso helper). Unit-tested.
 - `src/app/`: DOM and WebGL glue (game loop, menu, keyboard, entry). Covered by Playwright.
-- `src/rooms/<id>/`: one module per room. A room is added only by one line in `src/rooms/index.ts` (registry); the first one is the start room. Rooms read actions (`ActionState`), never keys. `_shared/` holds helpers (placeholder rooms for tests). `vorraum` is the start room (garden; houses listed in `src/rooms/vorraum/config.ts`, layout computed in `src/core/garden.ts`). `test-a`/`test-b` are registered only in dev and the e2e build.
+- `src/rooms/<id>/`: one module per room. A room is added only by one line in `src/rooms/index.ts` (registry); the first one is the start room. Rooms read actions (`ActionState`), never keys. `_shared/` holds helpers (placeholder rooms for tests). `vorraum` is the start room (landscape park; houses with their `spot` and the park plan in `src/rooms/vorraum/config.ts`, layout computed in `src/core/garden.ts`; flat layers have fixed heights in `scene.ts` and flowers never overlap, to avoid z-fighting). `test-a`/`test-b` are registered only in dev and the e2e build.
 - `src/i18n/`: `de.ts` is the source of keys, `en.ts` must have the same keys (type check). Room titles are keys (`room.<id>.title`).
 - Active room is in the URL hash (`#/<id>`). Test hook `window.__game` exists only in dev and in the e2e build (`vite build --mode e2e`).
 - Headless Firefox in the agent container has no WebGL: canvas/tap tests skip there; the app shows a notice instead of crashing.

@@ -1,12 +1,17 @@
 import { Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import type { ActionState, Point } from '../../core/actions';
-import { constrain, doorNear, layoutGarden } from '../../core/garden';
+import {
+  doorNear,
+  layoutPark,
+  moveWalker,
+  routeToHouse,
+} from '../../core/garden';
 import { moveToWorld } from '../../core/iso';
 import type { Room, RoomContext, RoomModule } from '../../core/room';
-import { FLOWER_SEED, HOUSES } from './config';
+import { FLOWER_SEED, HOUSES, PARK } from './config';
 import { createGhost } from './ghost';
 import { hidingHouses } from '../../core/occlusion';
-import { buildGarden, disposeTree, setHouseOpacity } from './scene';
+import { buildPark, disposeTree, setHouseOpacity } from './scene';
 
 const SPEED = 4; // world units per second
 const REACHED = 0.05;
@@ -15,13 +20,13 @@ const FADE_SPEED = 5; // opacity change per second
 const TURN = 14; // how fast the ghost turns to its walking direction
 
 function createVorraum(): Room {
-  const layout = layoutGarden(HOUSES);
+  const layout = layoutPark(PARK, HOUSES, FLOWER_SEED);
   let ctx: RoomContext | null = null;
   let garden: Group | null = null;
   let ghost: Group | null = null;
   let marker: Mesh | null = null;
-  let pos: Point = layout.entrance.start;
-  let heading = layout.entrance.rotationY;
+  let pos: Point = layout.start;
+  let heading = layout.gate.rotationY;
   let target: Point | null = null;
   let nearHouse: number | null = null;
   let time = 0;
@@ -30,10 +35,10 @@ function createVorraum(): Room {
   return {
     mount(context) {
       ctx = context;
-      pos = layout.entrance.start;
+      pos = layout.start;
       opacity.fill(1);
-      heading = layout.entrance.rotationY;
-      garden = buildGarden(layout, FLOWER_SEED);
+      heading = layout.gate.rotationY;
+      garden = buildPark(layout);
       ghost = createGhost();
       marker = new Mesh(
         new RingGeometry(0.25, 0.4, 24).rotateX(-Math.PI / 2),
@@ -75,7 +80,7 @@ function createVorraum(): Room {
         }
       }
       if (want) {
-        const next = constrain(layout, want);
+        const next = moveWalker(layout, pos, want);
         const moved = Math.hypot(next.x - pos.x, next.z - pos.z);
         if (moved > 1e-4) {
           const goal = Math.atan2(next.x - pos.x, next.z - pos.z);
@@ -85,7 +90,7 @@ function createVorraum(): Room {
           );
           heading += diff * Math.min(1, TURN * dt);
         }
-        // Blocked by a wall or the bed: give up on the target instead of pushing on.
+        // Blocked by a wall or a tree: give up on the target instead of pushing on.
         if (target && moved < step * 0.1) {
           ctx.clearTarget();
           target = null;
@@ -144,7 +149,8 @@ function createVorraum(): Room {
           door: h.door,
           approach: h.approach,
         })),
-        entrance: layout.entrance,
+        entrance: { gate: layout.gate.at, start: layout.start },
+        routes: layout.houses.map((h) => routeToHouse(layout, h.index)),
       };
     },
   };

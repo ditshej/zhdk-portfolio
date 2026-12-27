@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { layoutGarden } from './garden';
+import { FLOWER_SEED, HOUSES, PARK } from '../rooms/vorraum/config';
+import { layoutPark } from './garden';
 import { hidingHouses, houseHidesPoint } from './occlusion';
 
-const layout = layoutGarden(
-  Array.from({ length: 5 }, (_, i) => ({ titleKey: `h${i}` })),
-);
+const layout = layoutPark(PARK, HOUSES, FLOWER_SEED);
 
 describe('houseHidesPoint', () => {
   it('hides a ghost directly behind a house, seen from the camera', () => {
@@ -20,7 +19,7 @@ describe('houseHidesPoint', () => {
     expect(houseHidesPoint(h, { x: h.x - 12, z: h.z + 12 })).toBe(false);
   });
   it('does not hide the ghost at the start behind the glass door', () => {
-    expect(hidingHouses(layout.houses, layout.entrance.start)).toEqual([]);
+    expect(hidingHouses(layout.houses, layout.start)).toEqual([]);
   });
   it('hides the ghost at the door of project 1', () => {
     const h = layout.houses[0];
