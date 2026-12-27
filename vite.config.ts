@@ -1,8 +1,13 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 
+// Tailscale host of the preview (bin/preview, CLAUDE.md "Preview"). Vite blocks unknown hosts.
+const allowedHosts = ['mb-air.tailcf3294.ts.net'];
+
 export default defineConfig({
   build: { target: 'es2022' },
+  server: { allowedHosts },
+  preview: { allowedHosts },
   test: {
     include: ['src/**/*.test.ts'],
     coverage: {
