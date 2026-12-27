@@ -471,18 +471,22 @@ async function tapHouseBody(
 ) {
   const h = s.houses[house];
   if (!h) throw new Error('no house');
-  await walkUntilHouseVisible(page, s, house);
-  // The view is clamped to the park, so a house at the edge may be cut off:
-  // tap the visible point of the house closest to its centre.
   const door = s.routes[house]?.at(-1) ?? h;
-  for (const t of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
-    for (const y of [HOUSE_TAP_HEIGHT, 0.9, 1.8, 0.5]) {
-      const p = { x: h.x + (door.x - h.x) * t, z: h.z + (door.z - h.z) * t };
-      if (await onScreen(page, p, y, 4)) {
+  attempts: for (let attempt = 0; attempt < 3; attempt++) {
+    // A tap that missed the house may have started a walk: stop it, then re-aim.
+    await page.keyboard.press('Escape');
+    await walkUntilHouseVisible(page, s, house);
+    // The view is clamped to the park, so a house at the edge may be cut off:
+    // tap the visible points of the house, closest to its centre first.
+    for (const t of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
+      for (const y of [HOUSE_TAP_HEIGHT, 0.9, 1.8, 0.5]) {
+        const p = { x: h.x + (door.x - h.x) * t, z: h.z + (door.z - h.z) * t };
+        if (!(await onScreen(page, p, y, 4))) continue;
         await tapAt(page, isMobile, p, y);
-        // Something in front (a tree, a sign) may take the tap: try the next point.
         await page.waitForTimeout(400);
         if ((await state(page)).routeHouse === house) return;
+        // Something in front (a tree, a sign) took the tap: re-aim from here.
+        continue attempts;
       }
     }
   }
