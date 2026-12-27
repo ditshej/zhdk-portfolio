@@ -26,6 +26,9 @@ type State = {
   houses: { title: string; x: number; z: number; door: Pt; approach: Pt }[];
   entrance: { gate: Pt; start: Pt };
   routes: Pt[][];
+  ambient: boolean;
+  seated: boolean;
+  benches: Pt[];
 };
 
 const hasWebGL = (page: Page) =>
@@ -730,4 +733,41 @@ test('the ghost walks over a hill and never sinks into it', async ({
       path: `${process.env['SHOTS_DIR']}/hill-${testInfo.project.name}.png`,
     });
   }
+});
+
+test('ambient motion is on, and off with reduced motion', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.goto('/#/vorraum');
+  expect((await state(page)).ambient).toBe(true);
+  const calm = await browser.newContext({
+    reducedMotion: 'reduce',
+    baseURL: baseURL ?? undefined,
+  });
+  const quiet = await calm.newPage();
+  await quiet.goto('/#/vorraum');
+  expect((await state(quiet)).ambient).toBe(false);
+  await calm.close();
+});
+
+test('the ghost sits on a bench when it stands still and gets up on a key', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'keyboard test');
+  await page.goto('/#/vorraum');
+  await fast(page);
+  const bench = (await state(page)).benches[0];
+  if (!bench) throw new Error('no bench');
+  expect((await state(page)).seated).toBe(false);
+  await page.evaluate(
+    ([x, z]) => window.__game?.teleport(x as number, z as number),
+    [bench.x, bench.z + 0.9],
+  );
+  await expect.poll(async () => (await state(page)).seated).toBe(true);
+  await page.keyboard.down('d');
+  await expect.poll(async () => (await state(page)).seated).toBe(false);
+  await page.keyboard.up('d');
 });

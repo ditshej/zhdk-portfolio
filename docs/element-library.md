@@ -68,25 +68,27 @@ Wooden post (Trunk) with dark Petrol cap; each arm is a Path-coloured plank with
 
 Defined in one place in code: `src/rooms/vorraum/palette.ts`. `scene.ts` uses only these.
 
-| Name       | Hex                                     | Use                        |
-| ---------- | --------------------------------------- | -------------------------- |
-| Grass      | `#bfe3cc`                               | Park ground                |
-| Grass dark | `#a6d4b8`                               | Outer ground               |
-| Hill       | `#a9dcc0`                               | Hills                      |
-| Bush       | `#6fb593`                               | Bush ring, cone tree crown |
-| Tree round | `#86c9a6`                               | Round tree crown           |
-| Trunk      | `#dcb48c`                               | Tree trunks                |
-| Path       | `#f0e0c8`                               | Paths                      |
-| Pond rim   | `#9cc8e8`                               | Pond edge                  |
-| Pond water | `#b6d8f0`                               | Pond water                 |
-| Bench seat | `#ffc2b4`                               | Bench slats (seat, back)   |
-| Bench leg  | `#2e7d82`                               | Bench frame (legs, arms)   |
-| House wall | `#b6d8f0`                               | Houses                     |
-| House top  | `#dcecf8`                               | House roof cap, glass door |
-| Frame      | `#ffffff`                               | Door and gate frames       |
-| Door       | `#2e7d82`                               | Door leaf                  |
-| Knob       | `#d8b24a`                               | Door knob                  |
-| Flowers    | `#ffc2b4` `#ffd59a` `#b6d8f0` `#f5a3a3` | Four flower species        |
+| Name       | Hex                                     | Use                                             |
+| ---------- | --------------------------------------- | ----------------------------------------------- |
+| Grass      | `#bfe3cc`                               | Park ground                                     |
+| Grass dark | `#a6d4b8`                               | Outer ground                                    |
+| Horizon    | `#f6efe4`                               | Page background; the outer ground fades into it |
+| Hill       | `#a9dcc0`                               | Hills                                           |
+| Bush       | `#6fb593`                               | Bush ring, cone tree crown                      |
+| Tree round | `#86c9a6`                               | Round tree crown                                |
+| Trunk      | `#dcb48c`                               | Tree trunks                                     |
+| Path       | `#f0e0c8`                               | Paths                                           |
+| Pond rim   | `#9cc8e8`                               | Pond edge                                       |
+| Pond water | `#b6d8f0`                               | Pond water                                      |
+| Pond ring  | `#dcecf8`                               | Slow rings on the pond                          |
+| Bench seat | `#ffc2b4`                               | Bench slats (seat, back)                        |
+| Bench leg  | `#2e7d82`                               | Bench frame (legs, arms)                        |
+| House wall | `#b6d8f0`                               | Houses                                          |
+| House top  | `#dcecf8`                               | House roof cap, glass door                      |
+| Frame      | `#ffffff`                               | Door and gate frames                            |
+| Door       | `#2e7d82`                               | Door leaf                                       |
+| Knob       | `#d8b24a`                               | Door knob                                       |
+| Flowers    | `#ffc2b4` `#ffd59a` `#b6d8f0` `#f5a3a3` | Four flower species                             |
 
 ## 02 Typeface
 

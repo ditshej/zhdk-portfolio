@@ -5,6 +5,8 @@
 export const PARK = {
   grass: 0xbfe3cc,
   grassDark: 0xa6d4b8,
+  /** Page background: the outer ground fades into it. */
+  horizon: 0xf6efe4,
   hill: 0xa9dcc0,
   bush: 0x6fb593,
   treeRound: 0x86c9a6,
@@ -13,6 +15,7 @@ export const PARK = {
   path: 0xf0e0c8,
   pondRim: 0x9cc8e8,
   pondWater: 0xb6d8f0,
+  pondRing: 0xdcecf8,
   benchSeat: 0xffc2b4,
   benchLeg: 0x2e7d82,
   houseWall: 0xb6d8f0,

@@ -2,6 +2,7 @@ import {
   AmbientLight,
   BoxGeometry,
   CanvasTexture,
+  SRGBColorSpace,
   CircleGeometry,
   ConeGeometry,
   CylinderGeometry,
@@ -47,6 +48,7 @@ const Y = {
   path: 0.02,
   pathStrip: 0.022,
   pondWater: 0.03,
+  pondRing: 0.035,
   flower: 0.05,
   /** Above every flower (0.05 + 0.0004 per flower of one species) and below the hovering ghost. */
   shadow: 0.12,
@@ -65,8 +67,9 @@ const SPECIES = [
 ] as const;
 export const FLOWER_SPECIES = SPECIES.length;
 
+export const Y_POND_RING = Y.pondRing;
 const houseName = (index: number) => `house-${index}`;
-const treeName = (index: number) => `tree-${index}`;
+export const treeName = (index: number) => `tree-${index}`;
 
 const materials = new Map<number, MeshLambertMaterial>();
 const geometries = new Map<string, BufferGeometry>();
@@ -308,6 +311,37 @@ function flowerMeshes(flowers: readonly Flower[]): InstancedMesh[] {
   });
 }
 
+/** Outer ground: grass that fades out softly into the page background, so no edge shows. */
+const OUTER_RADIUS = 80;
+function outerGround(parkRadius: number): Mesh {
+  const size = 256;
+  // No DOM (unit tests): a plain texture-less disc.
+  const canvas =
+    typeof document === 'undefined' ? null : document.createElement('canvas');
+  if (canvas) canvas.width = canvas.height = size;
+  const c = canvas?.getContext('2d');
+  if (c) {
+    const css = (hex: number) => `#${hex.toString(16).padStart(6, '0')}`;
+    const half = size / 2;
+    const grad = c.createRadialGradient(half, half, 0, half, half, half);
+    // Solid ground a little beyond the park, then a long fade to the background.
+    const solid = (parkRadius + 3) / OUTER_RADIUS;
+    grad.addColorStop(0, css(PARK.grassDark));
+    grad.addColorStop(solid, css(PARK.grassDark));
+    grad.addColorStop(1, css(PARK.horizon));
+    c.fillStyle = grad;
+    c.fillRect(0, 0, size, size);
+  }
+  const map = canvas ? new CanvasTexture(canvas) : null;
+  if (map) map.colorSpace = SRGBColorSpace;
+  const m = new Mesh(
+    flat(new CircleGeometry(OUTER_RADIUS, 48)),
+    new MeshBasicMaterial(map ? { map } : { color: PARK.grassDark }),
+  );
+  m.position.y = Y.outer;
+  return m;
+}
+
 /** Builds the park: lights, ground, paths, pond, hills, flowers, trees, benches, bushes, houses, glass door. */
 export function buildPark(layout: ParkLayout): Group {
   const { plan } = layout;
@@ -316,7 +350,7 @@ export function buildPark(layout: ParkLayout): Group {
   const root = new Group();
   root.add(new AmbientLight(PARK.light, 1.6), sun());
 
-  root.add(disc(45, PARK.grassDark, { x: 0, z: 0 }, Y.outer));
+  root.add(outerGround(plan.radius));
   root.add(disc(plan.radius + 0.5, PARK.grass, { x: 0, z: 0 }, Y.grass));
   root.add(pathLine(layout.mainPath, MAIN_PATH_WIDTH));
   for (const b of layout.branches) root.add(pathLine(b, BRANCH_PATH_WIDTH));
