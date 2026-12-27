@@ -400,35 +400,95 @@ async function tapAt(page: Page, isMobile: boolean, p: Pt, y = 0) {
   else await page.mouse.click(at.x, at.y);
 }
 
-/**
- * Taps a house: its wall when the house is on screen, otherwise its sign on the
- * start signpost (the view follows the ghost, so far houses are off screen).
- * Returns what was tapped.
- */
-async function tapHouse(
-  page: Page,
-  isMobile: boolean,
-  s: State,
-  house: number,
-): Promise<'house' | 'sign'> {
-  const h = s.houses[house];
+/** Where a world point is on screen, or null when it is outside the safe area. */
+async function onScreen(page: Page, p: Pt, y: number, margin = 12) {
   const size = page.viewportSize();
-  if (!h || !size) throw new Error('no house');
   const at = await page.evaluate(
-    ([x, z, y]) => window.__game?.project(x as number, z as number, y),
-    [h.x, h.z, 1.3],
+    ([x, z, h]) =>
+      window.__game?.project(x as number, z as number, h as number),
+    [p.x, p.z, y],
   );
-  const margin = 40;
-  if (
+  return !!(
+    size &&
     at &&
     at.x > margin &&
     at.x < size.width - margin &&
     at.y > margin &&
     at.y < size.height - margin
-  ) {
-    await tapAt(page, isMobile, h, 1.3);
-    return 'house';
+  );
+}
+
+const HOUSE_TAP_HEIGHT = 1.3;
+
+/**
+ * Walks the ghost with the movement keys along the path to a house until the
+ * house is safely on screen (the view follows the ghost). It stops early, well
+ * before the door, so the route of the tap is still long.
+ */
+async function walkUntilHouseVisible(page: Page, s: State, house: number) {
+  const h = s.houses[house];
+  const route = s.routes[house];
+  if (!h || !route) throw new Error('no house');
+  // Keys stay held while the ghost walks; they change only when the needed
+  // direction changes (a short press per step is far too slow with software WebGL).
+  let held: string[] = [];
+  const setKeys = async (keys: string[]) => {
+    for (const k of held) if (!keys.includes(k)) await page.keyboard.up(k);
+    for (const k of keys) if (!held.includes(k)) await page.keyboard.down(k);
+    held = keys;
+  };
+  try {
+    for (const goal of route.slice(1)) {
+      for (let i = 0; i < 3000; i++) {
+        if (await onScreen(page, h, HOUSE_TAP_HEIGHT)) return;
+        const cur = await state(page);
+        const dx = goal.x - cur.ghost.x;
+        const dz = goal.z - cur.ghost.z;
+        if (Math.hypot(dx, dz) < 0.6) break;
+        // Screen right = (+x, -z); screen up = (-x, -z).
+        const right = (dx - dz) / Math.SQRT2;
+        const up = (-dx - dz) / Math.SQRT2;
+        await setKeys(
+          [
+            Math.abs(right) > 0.15 ? (right > 0 ? 'd' : 'a') : null,
+            Math.abs(up) > 0.15 ? (up > 0 ? 'w' : 's') : null,
+          ].filter((k): k is string => k !== null),
+        );
+        await page.waitForTimeout(50);
+      }
+    }
+  } finally {
+    await setKeys([]);
   }
+}
+
+/** Taps the house itself (never its sign): first walks until it is on screen. */
+async function tapHouseBody(
+  page: Page,
+  isMobile: boolean,
+  s: State,
+  house: number,
+) {
+  const h = s.houses[house];
+  if (!h) throw new Error('no house');
+  await walkUntilHouseVisible(page, s, house);
+  // The view is clamped to the park, so a house at the edge may be cut off:
+  // tap the visible point of the house closest to its centre.
+  const door = s.routes[house]?.at(-1) ?? h;
+  for (const t of [0, 0.15, 0.3, 0.45, 0.6]) {
+    for (const y of [HOUSE_TAP_HEIGHT, 0.9, 1.8, 0.5]) {
+      const p = { x: h.x + (door.x - h.x) * t, z: h.z + (door.z - h.z) * t };
+      if (await onScreen(page, p, y, 4)) {
+        await tapAt(page, isMobile, p, y);
+        return;
+      }
+    }
+  }
+  throw new Error(`no visible point of house ${house}`);
+}
+
+/** Taps the sign of a house on the start signpost. Needs the ghost at the start. */
+async function tapSign(page: Page, isMobile: boolean, s: State, house: number) {
   const post = s.signposts[0];
   const k = post?.arms.findIndex((a) => a.house === house) ?? -1;
   const arm = post?.arms[k];
@@ -447,11 +507,10 @@ async function tapHouse(
     await page.waitForTimeout(300);
     if ((await state(page)).routeHouse === house) break;
   }
-  return 'sign';
 }
 
 for (const house of [0, 1, 2, 3, 4]) {
-  test(`a tap on house ${house + 1} (or its sign) walks the ghost along the paths to its door`, async ({
+  test(`a tap on the sign of house ${house + 1} walks the ghost along the paths to its door`, async ({
     page,
     isMobile,
   }) => {
@@ -462,7 +521,7 @@ for (const house of [0, 1, 2, 3, 4]) {
     );
     await page.goto('/');
     const s = await state(page);
-    await tapHouse(page, isMobile, s, house);
+    await tapSign(page, isMobile, s, house);
     await expect
       .poll(async () => (await state(page)).routeHouse, { timeout: 5_000 })
       .toBe(house);
@@ -474,27 +533,27 @@ for (const house of [0, 1, 2, 3, 4]) {
       .poll(async () => (await state(page)).routeHouse, { timeout: 20_000 })
       .toBeNull();
   });
-}
 
-test('a tap on a house itself (not its sign) follows the route', async ({
-  page,
-  isMobile,
-}) => {
-  test.setTimeout(240_000);
-  test.skip(
-    !(await hasWebGL(page)),
-    'Browser has no WebGL (headless Firefox in the container)',
-  );
-  await page.goto('/');
-  const s = await state(page);
-  // The first house stands next to the start path and is on screen at the start.
-  // On a phone the house is off screen at the start; the sign is tapped then.
-  const tapped = await tapHouse(page, isMobile, s, 0);
-  if (!isMobile) expect(tapped).toBe('house');
-  await expect
-    .poll(async () => (await state(page)).nearHouse, { timeout: 200_000 })
-    .toBe(0);
-});
+  test(`a tap on house ${house + 1} itself (no sign) walks the ghost to its door`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.setTimeout(300_000);
+    test.skip(
+      !(await hasWebGL(page)),
+      'Browser has no WebGL (headless Firefox in the container)',
+    );
+    await page.goto('/');
+    const s = await state(page);
+    await tapHouseBody(page, isMobile, s, house);
+    await expect
+      .poll(async () => (await state(page)).routeHouse, { timeout: 5_000 })
+      .toBe(house);
+    await expect
+      .poll(async () => (await state(page)).nearHouse, { timeout: 200_000 })
+      .toBe(house);
+  });
+}
 
 test('a key press stops the walk to a house', async ({ page, isMobile }) => {
   test.setTimeout(120_000);
@@ -504,7 +563,7 @@ test('a key press stops the walk to a house', async ({ page, isMobile }) => {
   );
   await page.goto('/');
   const s = await state(page);
-  await tapHouse(page, isMobile, s, 4);
+  await tapSign(page, isMobile, s, 4);
   await expect
     .poll(async () => dist((await state(page)).ghost, s.ghost), {
       timeout: 30_000,
@@ -533,7 +592,7 @@ test('a movement key and a tap on the ground both cancel the route', async ({
   );
   await page.goto('/');
   const s = await state(page);
-  await tapHouse(page, isMobile, s, 3);
+  await tapSign(page, isMobile, s, 3);
   await expect
     .poll(async () => (await state(page)).routeHouse, { timeout: 5_000 })
     .toBe(3);
@@ -545,7 +604,7 @@ test('a movement key and a tap on the ground both cancel the route', async ({
     await page.keyboard.up('d');
   }
   const now = await state(page);
-  await tapHouse(page, isMobile, now, 3);
+  await tapSign(page, isMobile, now, 3);
   await expect
     .poll(async () => (await state(page)).routeHouse, { timeout: 5_000 })
     .toBe(3);
