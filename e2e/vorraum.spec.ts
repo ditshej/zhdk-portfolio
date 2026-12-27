@@ -475,7 +475,7 @@ async function tapHouseBody(
   // The view is clamped to the park, so a house at the edge may be cut off:
   // tap the visible point of the house closest to its centre.
   const door = s.routes[house]?.at(-1) ?? h;
-  for (const t of [0, 0.15, 0.3, 0.45, 0.6]) {
+  for (const t of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
     for (const y of [HOUSE_TAP_HEIGHT, 0.9, 1.8, 0.5]) {
       const p = { x: h.x + (door.x - h.x) * t, z: h.z + (door.z - h.z) * t };
       if (await onScreen(page, p, y, 4)) {
