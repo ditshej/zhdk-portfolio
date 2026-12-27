@@ -521,7 +521,8 @@ async function pickProject(page: Page, house: number) {
   await page.locator(`[data-pick="house:${house}"]`).click();
 }
 
-for (const house of [0, 1, 2, 3, 4]) {
+// House 2 (index 1) opens a room; see hub-optcg.spec.ts.
+for (const house of [0, 2, 3, 4]) {
   test(`picking house ${house + 1} in the Projects list walks the ghost along the paths to its door`, async ({
     page,
   }) => {
