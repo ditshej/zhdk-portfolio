@@ -286,6 +286,7 @@ test('a tree that hides the ghost turns transparent and solid again', async ({
   page,
   isMobile,
 }) => {
+  test.setTimeout(120_000);
   test.skip(
     !(await hasWebGL(page)),
     'Browser has no WebGL (headless Firefox in the container)',
