@@ -1,5 +1,6 @@
 import {
   OrthographicCamera,
+  Object3D,
   Plane,
   Raycaster,
   Scene,
@@ -8,7 +9,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { ActionTracker, type Point } from '../core/actions';
-import type { TranslationKey } from '../i18n';
+import type { I18n, TranslationKey } from '../i18n';
 import type { RoomRegistry } from '../core/registry';
 import type { Room, RoomModule } from '../core/room';
 import { CAMERA_OFFSET } from '../core/occlusion';
@@ -29,6 +30,7 @@ export class Game {
   private roomModule: RoomModule | null = null;
   /** Set by the entry: shows or hides the room notice. */
   onNotice: (keys: readonly TranslationKey[] | null) => void = () => {};
+  private i18n: I18n | null = null;
   private focus = new Vector3();
   private focusGoal = new Vector3();
   private wanted: Point = { x: 0, z: 0 };
@@ -55,6 +57,11 @@ export class Game {
     window.addEventListener('resize', this.resize);
     this.canvas?.addEventListener('pointerdown', this.onPointerDown);
     this.resize();
+  }
+
+  /** Gives rooms access to texts and language changes. Call before the first room is mounted. */
+  setI18n(i18n: I18n): void {
+    this.i18n = i18n;
   }
 
   /** The mounted room instance (for the dev/e2e test hook). */
@@ -92,6 +99,8 @@ export class Game {
         this.updateFocusGoal();
       },
       setNotice: (keys) => this.onNotice(keys),
+      text: (key) => this.i18n?.t(key) ?? key,
+      onLocale: (listener) => this.i18n?.subscribe(listener) ?? (() => {}),
     });
     return next;
   }
@@ -141,9 +150,9 @@ export class Game {
     this.renderer?.dispose();
   }
 
-  /** Screen position of a floor point in client pixels (for tests). */
-  project(x: number, z: number): { x: number; y: number } {
-    const v = new Vector3(x, 0, z).project(this.camera);
+  /** Screen position of a world point (`y` = height, 0 = floor) in client pixels (for tests). */
+  project(x: number, z: number, y = 0): { x: number; y: number } {
+    const v = new Vector3(x, y, z).project(this.camera);
     const rect = this.canvas?.getBoundingClientRect();
     const left = rect?.left ?? 0;
     const top = rect?.top ?? 0;
@@ -193,8 +202,22 @@ export class Game {
       -((event.clientY - rect.top) / rect.height) * 2 + 1,
     );
     this.raycaster.setFromCamera(ndc, this.camera);
+    // A tap on a pickable object (house, sign) carries its id; the room decides what it means.
+    const pickables: Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (typeof o.userData['pick'] === 'string') pickables.push(o);
+    });
+    const picked = this.raycaster.intersectObjects(pickables, true)[0];
+    let pick: string | null = null;
+    for (let o: Object3D | null = picked?.object ?? null; o; o = o.parent) {
+      const id: unknown = o.userData['pick'];
+      if (typeof id === 'string') {
+        pick = id;
+        break;
+      }
+    }
     const hit = this.raycaster.ray.intersectPlane(this.ground, new Vector3());
-    if (hit) this.actions.setTarget({ x: hit.x, z: hit.z });
+    if (hit) this.actions.setTarget({ x: hit.x, z: hit.z }, pick);
   };
 }
 

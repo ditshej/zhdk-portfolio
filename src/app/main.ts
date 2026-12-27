@@ -11,7 +11,7 @@ declare global {
     __game?: {
       state(): Record<string, unknown>;
       locale(): string;
-      project(x: number, z: number): { x: number; y: number };
+      project(x: number, z: number, y?: number): { x: number; y: number };
       teleport(x: number, z: number): void;
       setTimeScale(n: number): void;
     };
@@ -41,6 +41,7 @@ const i18n = createI18n({
 });
 
 const game = new Game(registry, app);
+game.setI18n(i18n);
 const menu = new Menu({
   root: app,
   registry,
@@ -73,7 +74,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
   window.__game = {
     state: () => game.debugState(),
     locale: () => i18n.locale,
-    project: (x, z) => game.project(x, z),
+    project: (x, z, y) => game.project(x, z, y),
     teleport: (x, z) => {
       game.activeRoom?.teleport?.({ x, z });
       game.actions.setTarget(null);

@@ -59,9 +59,36 @@ export function hidingHouses(houses: readonly House[], p: Point): number[] {
 }
 
 /**
- * True when the crown of the tree stands between the camera and a visitor at `p`.
- * The line of sight rises along `CAMERA_OFFSET`; the crown is a vertical
- * cylinder (the thin trunk hides nobody). `margin` widens it by the visitor's size.
+ * True when a vertical cylinder (axis at `c`, from `bottom` to `top`, radius `radius`)
+ * stands between the camera and a visitor at `p`. The line of sight rises along
+ * `CAMERA_OFFSET`. `margin` widens the cylinder by the visitor's size.
+ */
+export function cylinderHidesPoint(
+  c: Point,
+  bottom: number,
+  top: number,
+  radius: number,
+  p: Point,
+  height = 0.6,
+  margin = 0.35,
+): boolean {
+  // Along the ray (t = height gained) the horizontal position moves by (k t, k t).
+  const t0 = Math.max(0, bottom - height);
+  const t1 = top - height;
+  if (t1 < t0) return false;
+  const k = CAMERA_OFFSET.x / CAMERA_OFFSET.y;
+  const dx = c.x - p.x;
+  const dz = c.z - p.z;
+  // Closest approach of the ray to the axis, kept inside the height range.
+  const tBest = Math.min(Math.max((dx + dz) / 2 / k, t0), t1);
+  const hx = dx - tBest * k;
+  const hz = dz - tBest * k;
+  return Math.hypot(hx, hz) < radius + margin;
+}
+
+/**
+ * True when the crown of the tree stands between the camera and a visitor at `p`
+ * (a vertical cylinder; the thin trunk hides nobody).
  */
 export function treeHidesPoint(
   tree: Tree,
@@ -69,18 +96,28 @@ export function treeHidesPoint(
   height = 0.6,
   margin = 0.35,
 ): boolean {
-  // Along the ray (t = height gained) the horizontal position moves by (k t, k t).
-  const t0 = Math.max(0, CROWN_BOTTOM - height);
-  const t1 = CROWN_TOP - height;
-  if (t1 < t0) return false;
-  const k = CAMERA_OFFSET.x / CAMERA_OFFSET.y;
-  const dx = tree.x - p.x;
-  const dz = tree.z - p.z;
-  // Closest approach of the ray to the tree axis, kept inside the crown's height range.
-  const tBest = Math.min(Math.max((dx + dz) / 2 / k, t0), t1);
-  const hx = dx - tBest * k;
-  const hz = dz - tBest * k;
-  return Math.hypot(hx, hz) < CROWN_RADIUS + margin;
+  return cylinderHidesPoint(
+    tree,
+    CROWN_BOTTOM,
+    CROWN_TOP,
+    CROWN_RADIUS,
+    p,
+    height,
+    margin,
+  );
+}
+
+/** Height and reach of a signpost (post and arms) for the hiding test. */
+export const POST_HEIGHT = 2.6;
+export const POST_REACH = 1.1;
+
+/** Indices (in `posts`) of the signposts that hide the visitor. */
+export function hidingSignposts(posts: readonly Point[], p: Point): number[] {
+  const out: number[] = [];
+  posts.forEach((c, i) => {
+    if (cylinderHidesPoint(c, 0, POST_HEIGHT, POST_REACH, p)) out.push(i);
+  });
+  return out;
 }
 
 /** Indices (in `trees`) of the trees that hide the visitor. */

@@ -83,3 +83,19 @@ describe('ActionTracker', () => {
     expect(t.poll().move.x).toBe(0);
   });
 });
+
+describe('ActionTracker pick', () => {
+  it('keeps the pick with the target; a ground tap, cancel and clearTarget drop it', () => {
+    const t = new ActionTracker();
+    t.setTarget({ x: 1, z: 2 }, 'house:3');
+    expect(t.poll().pick).toBe('house:3');
+    t.setTarget({ x: 5, z: 6 });
+    expect(t.poll().pick).toBeNull();
+    t.setTarget({ x: 1, z: 2 }, 'house:1');
+    t.keyDown('KeyC');
+    expect(t.poll().pick).toBeNull();
+    t.setTarget({ x: 1, z: 2 }, 'house:1');
+    t.clearTarget();
+    expect(t.poll().pick).toBeNull();
+  });
+});

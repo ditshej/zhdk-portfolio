@@ -11,6 +11,10 @@ export interface RoomContext {
   setCameraFocus(point: Point, snap?: boolean): void;
   /** Round bounds of the floor (radius around the origin): the camera stays inside, up to a narrow edge. */
   setCameraBounds(radius: number | null): void;
+  /** Translates a key into the active language. */
+  text(key: TranslationKey): string;
+  /** Calls `listener` after each language change; returns the function that stops it. */
+  onLocale(listener: () => void): () => void;
   /** Shows a short notice made of these keys (joined by the menu), or hides it with null. */
   setNotice(keys: readonly TranslationKey[] | null): void;
 }

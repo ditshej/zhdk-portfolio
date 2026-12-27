@@ -34,6 +34,7 @@ import {
   type ParkLayout,
 } from '../../core/garden';
 import { PARK } from './palette';
+import { pickIdForHouse, signpostName } from './signpost';
 
 /**
  * Heights of the flat layers. Every layer lies above the one below it by far
@@ -373,6 +374,7 @@ function buildHouse(h: House): Group {
   door.add(frame, leaf, knob);
   const house = new Group();
   house.name = houseName(h.index);
+  house.userData['pick'] = pickIdForHouse(h.index);
   house.add(wall, top, door);
   return house;
 }
@@ -417,6 +419,13 @@ export const setTreeOpacity = (
   index: number,
   opacity: number,
 ) => setOpacity(root, treeName(index), opacity);
+
+/** Fades one signpost (post and arms) between invisible (0) and solid (1). */
+export const setSignpostOpacity = (
+  root: Object3D,
+  index: number,
+  opacity: number,
+) => setOpacity(root, signpostName(index), opacity);
 
 function setOpacity(root: Object3D, name: string, opacity: number): void {
   const house = root.getObjectByName(name);

@@ -60,6 +60,10 @@ Further tokens used by the blocks (not shown as swatches in the prototype):
 | Ink 2           | `#3f6a74` | Secondary text          |
 | Coral ink       | `#5a2a22` | Text on Coral           |
 
+### Signposts (Vorraum)
+
+Wooden post (Trunk) with dark Petrol cap; each arm is a Path-coloured plank with a diamond tip, Petrol text and a small arrow, on both sides. One post at the glass door names every house, one post per branch names its house. Arms point at the house; the top arm points most away from the camera, so no arm hides another. Texts come from the room titles (i18n). Posts have no collision and fade like trees when they hide the ghost.
+
 ### Park tokens (Vorraum)
 
 Defined in one place in code: `src/rooms/vorraum/palette.ts`. `scene.ts` uses only these.
