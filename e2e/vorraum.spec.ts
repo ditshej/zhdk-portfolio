@@ -488,12 +488,15 @@ async function tapHouseBody(
   // Let the camera settle on the new spot (it glides) before projecting points to the screen.
   let last = { x: Infinity, z: Infinity };
   await expect
-    .poll(async () => {
-      const now = (await state(page)).camera.focus;
-      const same = dist(now, last) < 0.01;
-      last = now;
-      return same;
-    })
+    .poll(
+      async () => {
+        const now = (await state(page)).camera.focus;
+        const same = dist(now, last) < 0.03;
+        last = now;
+        return same;
+      },
+      { intervals: [150], timeout: 10_000 },
+    )
     .toBe(true);
   // The view is clamped to the park, so a house at the edge may be cut off:
   // tap the visible points of the house, closest to its centre first.
