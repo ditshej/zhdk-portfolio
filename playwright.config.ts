@@ -11,7 +11,8 @@ export default defineConfig({
   webServer: {
     command: `npm run build:e2e && npx vite preview --outDir dist-e2e --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
-    reuseExistingServer: !process.env['CI'],
+    // Never reuse a server: one from another worktree on the same port would test the wrong build.
+    reuseExistingServer: false,
     timeout: 120_000,
   },
   projects: [

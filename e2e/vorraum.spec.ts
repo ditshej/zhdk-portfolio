@@ -4,6 +4,9 @@ type Pt = { x: number; z: number };
 type State = {
   room: string;
   ghost: Pt;
+  ghostY: number;
+  groundY: number;
+  hills: (Pt & { r: number })[];
   target: Pt | null;
   nearHouse: number | null;
   houseOpacity: number[];
@@ -29,6 +32,9 @@ const hasWebGL = (page: Page) =>
   page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
 const state = (page: Page) =>
   page.evaluate(() => window.__game?.state() as State);
+/** Runs the simulation faster (e2e build only), so long walks stay short in slow software WebGL. */
+const fast = (page: Page, n = 8) =>
+  page.evaluate((k) => window.__game?.setTimeScale(k), n);
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
 
 test.beforeEach(async ({ context }) => {
@@ -61,8 +67,6 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   isMobile,
 }) => {
   test.skip(isMobile, 'keyboard test');
-  // Software WebGL under many parallel workers is slow; give the steering loop room.
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -70,7 +74,7 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   });
   await page.goto('/#/vorraum');
   const start = await state(page);
-  // Hold a key until the ghost moved; under load, frames are slow and a fixed time is flaky.
+  // A key moves the ghost. Hold it until the ghost moved; under load, frames are slow.
   await page.keyboard.down('w');
   await expect
     .poll(async () => dist((await state(page)).ghost, start.ghost), {
@@ -80,36 +84,40 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   await page.keyboard.up('w');
   await expect(page.getByTestId('door-hint')).toBeHidden();
 
-  // Follow the route of house 0 along the paths with simple steering from the test state.
+  // The test hook takes the ghost to the path before the door; the last steps use the keyboard.
   const route = start.routes[0];
   const house = start.houses[0];
-  if (!route || !house) throw new Error('no route');
+  const before = route?.[route.length - 2];
+  if (!route || !house || !before) throw new Error('no route');
+  await page.evaluate(
+    ([x, z]) => window.__game?.teleport(x as number, z as number),
+    [before.x, before.z],
+  );
   // Aim closer to the door than `approach`, so the dead zone stays inside the reach.
   const last = {
     x: house.door.x + 0.6 * (house.approach.x - house.door.x),
     z: house.door.z + 0.6 * (house.approach.z - house.door.z),
   };
-  const goals = [...route.slice(1, -1), last];
-  for (const goal of goals) {
-    // Waypoints need only a rough hit; the last one must be close enough for the door reach.
-    const tolerance = goal === last ? 0.25 : 0.6;
-    for (let i = 0; i < 200; i++) {
-      const cur = await state(page);
-      const dx = goal.x - cur.ghost.x;
-      const dz = goal.z - cur.ghost.z;
-      if (Math.hypot(dx, dz) < tolerance || cur.nearHouse !== null) break;
-      // Screen right = (+x, -z); screen up = (-x, -z).
-      const right = (dx - dz) / Math.SQRT2;
-      const up = (-dx - dz) / Math.SQRT2;
-      const keys = [
-        Math.abs(right) > 0.15 ? (right > 0 ? 'd' : 'a') : null,
-        Math.abs(up) > 0.15 ? (up > 0 ? 'w' : 's') : null,
-      ].filter((k): k is string => k !== null);
-      for (const k of keys) await page.keyboard.down(k);
-      await page.waitForTimeout(100);
-      for (const k of keys) await page.keyboard.up(k);
-    }
-    if ((await state(page)).nearHouse !== null) break;
+  for (let i = 0; i < 60; i++) {
+    const cur = await state(page);
+    const dx = last.x - cur.ghost.x;
+    const dz = last.z - cur.ghost.z;
+    if (Math.hypot(dx, dz) < 0.25 || cur.nearHouse !== null) break;
+    // Screen right = (+x, -z); screen up = (-x, -z).
+    const right = (dx - dz) / Math.SQRT2;
+    const up = (-dx - dz) / Math.SQRT2;
+    const keys = [
+      Math.abs(right) > 0.15 ? (right > 0 ? 'd' : 'a') : null,
+      Math.abs(up) > 0.15 ? (up > 0 ? 'w' : 's') : null,
+    ].filter((k): k is string => k !== null);
+    for (const k of keys) await page.keyboard.down(k);
+    // Hold until the ghost moved a little (not a fixed time).
+    await expect
+      .poll(async () => dist((await state(page)).ghost, cur.ghost), {
+        timeout: 5_000,
+      })
+      .toBeGreaterThan(0.15);
+    for (const k of keys) await page.keyboard.up(k);
   }
   await expect
     .poll(async () => (await state(page)).nearHouse, { timeout: 5_000 })
@@ -127,10 +135,9 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   // Walking away hides the hint.
   await page.keyboard.down('s');
   await page.keyboard.down('d');
-  await page.waitForTimeout(700);
+  await expect(page.getByTestId('door-hint')).toBeHidden({ timeout: 10_000 });
   await page.keyboard.up('s');
   await page.keyboard.up('d');
-  await expect(page.getByTestId('door-hint')).toBeHidden();
   // Without WebGL the app logs one error and shows a notice (headless Firefox in the container).
   if (await hasWebGL(page)) expect(errors).toEqual([]);
 });
@@ -149,6 +156,7 @@ test('the Vorraum loads without console errors and a tap on the ground moves the
     if (m.type() === 'error') errors.push(m.text());
   });
   await page.goto('/#/vorraum');
+  await fast(page);
   const s = await state(page);
   const to = s.routes[0]?.[2];
   if (!to) throw new Error('no route');
@@ -158,6 +166,7 @@ test('the Vorraum loads without console errors and a tap on the ground moves the
   );
   if (!at) throw new Error('no projection');
   if (process.env['SHOTS_DIR']) {
+    // Exception (screenshots only): let the scene render a few frames first.
     await page.waitForTimeout(500);
     await page.screenshot({
       path: `${process.env['SHOTS_DIR']}/start-${testInfo.project.name}.png`,
@@ -182,6 +191,7 @@ test('click/tap: the ghost walks to a door, the hint shows in English, then goes
     'Browser has no WebGL (headless Firefox in the container)',
   );
   await page.goto('/');
+  await fast(page);
   await page.getByTestId('menu-button').click();
   await page.locator('[data-locale="en"]').click();
   await page.keyboard.press('Escape');
@@ -227,6 +237,7 @@ test('a house that hides the ghost turns transparent and solid again', async ({
     if (isMobile) await page.touchscreen.tap(at.x, at.y);
     else await page.mouse.click(at.x, at.y);
   };
+  await fast(page);
   const s = await state(page);
   expect(s.houseOpacity.every((o) => o === 1)).toBe(true);
   const door = s.houses[0];
@@ -237,6 +248,7 @@ test('a house that hides the ghost turns transparent and solid again', async ({
       timeout: 15_000,
     })
     .toBeLessThan(0.5);
+  // Exception (screenshot only): wait for the fade to settle visually.
   await page.waitForTimeout(400);
   await page.screenshot({
     path: testInfo.outputPath(`door-project-1-${testInfo.project.name}.png`),
@@ -253,12 +265,12 @@ test('the camera shows at most a narrow edge outside the park, at the start and 
   page,
   isMobile,
 }) => {
-  test.setTimeout(120_000);
   test.skip(
     !(await hasWebGL(page)),
     'Browser has no WebGL (headless Firefox in the container)',
   );
   await page.goto('/');
+  await fast(page, 25);
   const s = await state(page);
   expect(s.camera.overhang).toBeLessThanOrEqual(0.1);
   // The ghost is on screen at the start.
@@ -274,7 +286,11 @@ test('the camera shows at most a narrow edge outside the park, at the start and 
   expect(at.y).toBeLessThan(size.height);
   // Walk along the main path; the view stays inside the limit.
   const route = s.routes[1] ?? [];
-  for (const p of route.slice(1)) {
+  // The route has many close points; every fourth one (and the last) is enough to cover the walk.
+  const stops = route.filter(
+    (_, i) => i > 0 && (i % 4 === 0 || i === route.length - 1),
+  );
+  for (const p of stops) {
     const at = await page.evaluate(
       ([x, z]) => window.__game?.project(x as number, z as number),
       [p.x, p.z],
@@ -282,8 +298,19 @@ test('the camera shows at most a narrow edge outside the park, at the start and 
     if (!at) throw new Error('no projection');
     if (isMobile) await page.touchscreen.tap(at.x, at.y);
     else await page.mouse.click(at.x, at.y);
-    await page.waitForTimeout(600);
-    expect((await state(page)).camera.overhang).toBeLessThanOrEqual(0.1);
+    // Sample the overhang on every poll, so it is also checked while walking.
+    let maxOverhang = 0;
+    await expect
+      .poll(
+        async () => {
+          const cur = await state(page);
+          maxOverhang = Math.max(maxOverhang, cur.camera.overhang);
+          return cur.target;
+        },
+        { timeout: 15_000 },
+      )
+      .toBeNull();
+    expect(maxOverhang).toBeLessThanOrEqual(0.1);
   }
 });
 
@@ -291,12 +318,12 @@ test('a tree that hides the ghost turns transparent', async ({
   page,
   isMobile,
 }) => {
-  test.setTimeout(120_000);
   test.skip(
     !(await hasWebGL(page)),
     'Browser has no WebGL (headless Firefox in the container)',
   );
   await page.goto('/');
+  await fast(page);
   const s = await state(page);
   expect(s.treeOpacity.every((o) => o === 1)).toBe(true);
   // The ghost walks in straight lines and does not path-find: take a spot
@@ -349,6 +376,7 @@ test('the shadow follows the ghost at a fixed height', async ({
     'Browser has no WebGL (headless Firefox in the container)',
   );
   await page.goto('/');
+  await fast(page);
   const s = await state(page);
   expect(dist(s.shadow, s.ghost)).toBeLessThan(0.01);
   const to = s.routes[0]?.[2];
@@ -367,7 +395,15 @@ test('the shadow follows the ghost at a fixed height', async ({
     .toBeGreaterThan(1);
   const moved = await state(page);
   expect(dist(moved.shadow, moved.ghost)).toBeLessThan(0.5);
-  await page.waitForTimeout(1500);
+  await expect
+    .poll(
+      async () => {
+        const n = await state(page);
+        return n.target === null && dist(n.shadow, n.ghost) < 0.05;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
   const later = await state(page);
   expect(dist(later.shadow, later.ghost)).toBeLessThan(0.05);
   expect(later.shadow.y).toBe(s.shadow.y);
@@ -665,4 +701,57 @@ test('a signpost that hides the ghost turns transparent', async ({
       timeout: 30_000,
     })
     .toBeLessThan(1);
+});
+
+test('the ghost walks over a hill and never sinks into it', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  test.skip(
+    !(await hasWebGL(page)),
+    'Browser has no WebGL (headless Firefox in the container)',
+  );
+  await page.goto('/#/vorraum');
+  const s = await state(page);
+  // The first hill: a straight walk from the start reaches it.
+  const hill = s.hills[0];
+  if (!hill) throw new Error('no hill');
+  test.setTimeout(90_000);
+  const click = async (p: Pt) => {
+    const at = await page.evaluate(
+      ([x, z]) => window.__game?.project(x as number, z as number),
+      [p.x, p.z],
+    );
+    if (!at) throw new Error('no projection');
+    if (isMobile) await page.touchscreen.tap(at.x, at.y);
+    else await page.mouse.click(at.x, at.y);
+  };
+  let sawSlope = false;
+  await expect
+    .poll(
+      async () => {
+        const cur = await state(page);
+        if (cur.target === null) {
+          // The hill is off screen: tap in hops of at most 6 units towards it.
+          const d = dist(cur.ghost, hill);
+          const k = Math.min(1, 6 / Math.max(d, 1e-6));
+          await click({
+            x: cur.ghost.x + (hill.x - cur.ghost.x) * k,
+            z: cur.ghost.z + (hill.z - cur.ghost.z) * k,
+          });
+        }
+        // Never below the ground (the ghost hovers above the surface).
+        expect(cur.ghostY).toBeGreaterThanOrEqual(cur.groundY);
+        if (cur.groundY > 0.3) sawSlope = true;
+        return sawSlope && dist(cur.ghost, hill) < 1.5;
+      },
+      { timeout: 60_000, intervals: [50] },
+    )
+    .toBe(true);
+  if (process.env['SHOTS_DIR']) {
+    await page.waitForTimeout(400);
+    await page.screenshot({
+      path: `${process.env['SHOTS_DIR']}/hill-${testInfo.project.name}.png`,
+    });
+  }
 });

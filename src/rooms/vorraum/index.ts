@@ -3,6 +3,9 @@ import type { ActionState, Point } from '../../core/actions';
 import {
   canStand,
   doorNear,
+  groundHeight,
+  groundHeightAround,
+  WALKER_RADIUS,
   layoutPark,
   moveWalker,
   routeFromTo,
@@ -34,6 +37,7 @@ const REACHED = 0.05;
 const FADE_OPACITY = 0.3; // a house or tree that hides the ghost
 const HOVER = 0.2; // the ghost floats above its shadow
 const BOB = 0.04;
+const SHADOW_RADIUS = 0.55;
 const PARK_EDGE_MARGIN = 1.4; // bush ring (0.3) plus the bush radius, plus a little
 const FADE_SPEED = 5; // opacity change per second
 const TURN = 14; // how fast the ghost turns to its walking direction
@@ -56,6 +60,7 @@ function createVorraum(): Room {
   let routeHouse: number | null = null;
   let progress: RouteProgress = { index: 0 };
   let time = 0;
+  let ghostY = 0;
   const opacity = layout.houses.map(() => 1);
   const treeOpacity = layout.trees.map(() => 1);
   const postOpacity = layout.signposts.map(() => 1);
@@ -167,8 +172,17 @@ function createVorraum(): Room {
         pos = next;
       }
 
-      ghost.position.set(pos.x, HOVER + BOB * Math.sin(time * 4), pos.z);
-      shadow.position.set(pos.x, SHADOW_Y, pos.z);
+      // On a hill the ghost and its shadow follow the dome surface.
+      ghostY =
+        groundHeightAround(layout, pos, WALKER_RADIUS) +
+        HOVER +
+        BOB * Math.sin(time * 4);
+      ghost.position.set(pos.x, ghostY, pos.z);
+      shadow.position.set(
+        pos.x,
+        SHADOW_Y + groundHeightAround(layout, pos, SHADOW_RADIUS),
+        pos.z,
+      );
       ghost.rotation.y = heading;
       const goal = route ? (route[route.length - 1] ?? null) : target;
       marker.visible = goal !== null;
@@ -203,6 +217,19 @@ function createVorraum(): Room {
       ctx.setCameraFocus(pos);
     },
 
+    // Test hook; dead code in production builds (checked by hooks-build.test.ts).
+    ...(import.meta.env.DEV || import.meta.env.MODE === 'e2e'
+      ? {
+          teleport(point) {
+            if (!canStand(layout, point))
+              throw new Error('teleport: cannot stand there');
+            pos = point;
+            target = null;
+            ctx?.setCameraFocus(pos, true);
+          },
+        }
+      : {}),
+
     unmount() {
       for (const o of [garden, ghost, shadow, marker]) {
         if (!o) continue;
@@ -224,6 +251,9 @@ function createVorraum(): Room {
     debugState() {
       return {
         ghost: { x: pos.x, z: pos.z },
+        ghostY,
+        groundY: groundHeight(layout, pos),
+        hills: layout.plan.hills,
         target,
         nearHouse,
         houseOpacity: [...opacity],

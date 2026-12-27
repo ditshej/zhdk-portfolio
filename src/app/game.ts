@@ -37,6 +37,8 @@ export class Game {
   private cameraBounds: number | null = null;
   private view: View = viewSize(1);
   private last = 0;
+  /** Simulation speed factor (1 = real time). Only the dev/e2e test hook changes it. */
+  timeScale = 1;
   private frame = 0;
 
   constructor(
@@ -60,6 +62,11 @@ export class Game {
   /** Gives rooms access to texts and language changes. Call before the first room is mounted. */
   setI18n(i18n: I18n): void {
     this.i18n = i18n;
+  }
+
+  /** The mounted room instance (for the dev/e2e test hook). */
+  get activeRoom(): Room | null {
+    return this.room;
   }
 
   get currentRoom(): RoomModule | null {
@@ -119,10 +126,15 @@ export class Game {
     const loop = (now: number) => {
       const dt = Math.min((now - this.last) / 1000, 0.1);
       this.last = now;
-      this.room?.update(dt, this.actions.poll());
-      this.updateFocusGoal();
-      // Follow the focus smoothly (frame-rate independent).
-      this.focus.lerp(this.focusGoal, 1 - Math.exp(-8 * dt));
+      // Test time factor: simulate several sub-steps (each at most 0.1 s) per rendered frame.
+      const steps = Math.max(1, Math.ceil(this.timeScale * dt * 10));
+      const stepDt = (dt * this.timeScale) / steps;
+      for (let i = 0; i < steps; i++) {
+        this.room?.update(stepDt, this.actions.poll());
+        this.updateFocusGoal();
+        // Follow the focus smoothly (frame-rate independent).
+        this.focus.lerp(this.focusGoal, 1 - Math.exp(-8 * stepDt));
+      }
       this.placeCamera();
       this.renderer?.render(this.scene, this.camera);
       this.frame = requestAnimationFrame(loop);

@@ -21,10 +21,12 @@ import {
   type Material,
   type Object3D,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Point } from '../../core/actions';
 import {
   BRANCH_PATH_WIDTH,
   FLOWER_RADIUS,
+  HILL_HEIGHT_RATIO,
   MAIN_PATH_WIDTH,
   type Circle,
   type Flower,
@@ -187,13 +189,90 @@ function bushes(points: readonly Point[]): InstancedMesh {
   return mesh;
 }
 
+/** Height of the top of a bench seat (the ghost sits at this height later). */
+export const BENCH_SEAT_HEIGHT = 0.46;
+const SLAT_GAP = 0.03;
+const BACK_TILT = 0.2; // radians, the backrest leans back
+
+interface Part {
+  size: [number, number, number];
+  at: [number, number, number];
+  tiltX?: number;
+}
+
+/** Parts of one bench in its own frame (back at -z), split by material. */
+function benchParts(): { wood: Part[]; metal: Part[] } {
+  const wood: Part[] = [];
+  const metal: Part[] = [];
+  const slatLength = 1.72;
+  const sideX = 0.87;
+
+  // Seat: four slats from the back (-z) to the front.
+  const seatSlat = 0.1;
+  for (let k = 0; k < 4; k++) {
+    wood.push({
+      size: [slatLength, 0.04, seatSlat],
+      at: [0, BENCH_SEAT_HEIGHT - 0.02, -0.2 + k * (seatSlat + SLAT_GAP)],
+    });
+  }
+  // Backrest: three slats on a line that leans back.
+  const backY = BENCH_SEAT_HEIGHT + 0.08;
+  const lean = (y: number) => -(y - backY) * Math.tan(BACK_TILT);
+  for (let k = 0; k < 3; k++) {
+    const y = backY + 0.04 + k * 0.14;
+    wood.push({
+      size: [slatLength, 0.11, 0.03],
+      at: [0, y, -0.26 + lean(y)],
+      tiltX: -BACK_TILT,
+    });
+  }
+  for (const side of [-1, 1]) {
+    const x = side * sideX;
+    // Legs, a rail under the seat, a leaning back post, an armrest and its front post.
+    metal.push(
+      { size: [0.05, 0.44, 0.05], at: [x, 0.22, 0.22] },
+      { size: [0.05, 0.44, 0.05], at: [x, 0.22, -0.2] },
+      { size: [0.05, 0.04, 0.52], at: [x, 0.4, 0.01] },
+      { size: [0.04, 0.24, 0.04], at: [x, 0.58, 0.22] },
+      { size: [0.07, 0.04, 0.56], at: [x, 0.7, -0.02] },
+      {
+        size: [0.05, 0.56, 0.04],
+        at: [x, 0.68, -0.2 + lean(0.68)],
+        tiltX: -BACK_TILT,
+      },
+    );
+  }
+  return { wood, metal };
+}
+
+/** All parts of one material merged into one geometry. */
+function mergeParts(parts: readonly Part[]): BufferGeometry {
+  const pieces = parts.map((p) => {
+    const g = new BoxGeometry(...p.size);
+    if (p.tiltX) g.rotateX(p.tiltX);
+    return g.translate(...p.at);
+  });
+  const merged = mergeGeometries(pieces);
+  pieces.forEach((g) => g.dispose());
+  return merged;
+}
+
+/**
+ * A park bench: slatted seat and backrest with small gaps, a leaning back,
+ * and two side frames with legs and an armrest. Two merged geometries (wood,
+ * metal) and two materials are shared by all benches.
+ */
 function bench(p: Point, rotationY: number): Group {
   const g = new Group();
   g.add(
-    box(1.6, 0.12, 0.5, PARK.benchSeat, 0, 0.45, 0),
-    box(1.6, 0.5, 0.1, PARK.benchSeat, 0, 0.8, -0.25),
-    box(0.1, 0.45, 0.4, PARK.benchLeg, -0.65, 0.22, 0),
-    box(0.1, 0.45, 0.4, PARK.benchLeg, 0.65, 0.22, 0),
+    new Mesh(
+      shared('bench:wood', () => mergeParts(benchParts().wood)),
+      lambert(PARK.benchSeat),
+    ),
+    new Mesh(
+      shared('bench:metal', () => mergeParts(benchParts().metal)),
+      lambert(PARK.benchLeg),
+    ),
   );
   g.position.set(p.x, 0, p.z);
   g.rotation.y = rotationY;
@@ -202,7 +281,7 @@ function bench(p: Point, rotationY: number): Group {
 
 function hill(h: Circle): Mesh {
   const m = new Mesh(new SphereGeometry(h.r, 28, 14), lambert(PARK.hill));
-  m.scale.y = 0.38;
+  m.scale.y = HILL_HEIGHT_RATIO;
   m.position.set(h.x, 0, h.z);
   return m;
 }

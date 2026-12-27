@@ -81,7 +81,9 @@ for (const [key, label] of [
     await page.goto('/#/test-a');
     const before = await state(page);
     await page.keyboard.down(key);
-    await page.waitForTimeout(300);
+    await expect
+      .poll(async () => (await state(page)).cube.x, { timeout: 10_000 })
+      .toBeGreaterThan(before.cube.x + 0.3);
     await page.keyboard.up(key);
     const after = await state(page);
     // Right on screen is +x and -z in world space.
@@ -124,8 +126,12 @@ test('language switch to EN updates texts, html lang and survives reload', async
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByTestId('menu-button')).toHaveText('Menu');
   await expect(page.getByTestId('room-title')).toHaveText('Entrance garden');
-  await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  // Do not wait for the load event: under load the WebGL page can take long to finish loading,
+  // and the language is set on DOMContentLoaded-time script execution anyway.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en', {
+    timeout: 15_000,
+  });
   await expect(page.getByTestId('menu-button')).toHaveText('Menu');
 });
 
@@ -152,7 +158,9 @@ test('Space and Enter interact again after the menu was used', async ({
   const before = (await state(page)) as State & { interactions: number };
   // One frame apart, so both presses count as separate interactions.
   await page.keyboard.press('Space');
-  await page.waitForTimeout(100);
+  await expect
+    .poll(async () => ((await state(page)) as typeof before).interactions)
+    .toBe(before.interactions + 1);
   await page.keyboard.press('Enter');
   await expect
     .poll(async () => ((await state(page)) as typeof before).interactions)

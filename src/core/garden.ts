@@ -44,6 +44,8 @@ export const BRANCH_PATH_WIDTH = 1.8;
 /** Radius of a flower of scale 1. */
 export const FLOWER_RADIUS = 0.16;
 export const WALKER_RADIUS = 0.35;
+/** A hill is half an ellipsoid: its height is this fraction of its radius. */
+export const HILL_HEIGHT_RATIO = 0.38;
 const MAIN_STEPS = 6;
 const BRANCH_STEPS = 4;
 const TREE_RADIUS = 0.6;
@@ -476,10 +478,39 @@ export function canStand(
   return (
     Math.hypot(p.x, p.z) < plan.radius - 0.7 &&
     !inCircle(p, plan.pond, 0.2) &&
-    !plan.hills.some((h) => inCircle(p, h, -0.5)) &&
     !layout.trees.some((t) => dist(t, p) < t.r + radius) &&
     !layout.houses.some((h) => inHouse(h, p, radius))
   );
+}
+
+/** Height of the ground at `p`: 0 off the hills, the dome surface on a hill. */
+export function groundHeight(layout: ParkLayout, p: Point): number {
+  let y = 0;
+  for (const h of layout.plan.hills) {
+    const d = dist(p, h) / h.r;
+    if (d < 1) y = Math.max(y, h.r * HILL_HEIGHT_RATIO * Math.sqrt(1 - d * d));
+  }
+  return y;
+}
+
+/** Highest ground under a disc of `radius` around `p` (centre and eight rim points). */
+export function groundHeightAround(
+  layout: ParkLayout,
+  p: Point,
+  radius: number,
+): number {
+  let y = groundHeight(layout, p);
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4;
+    y = Math.max(
+      y,
+      groundHeight(layout, {
+        x: p.x + Math.cos(a) * radius,
+        z: p.z + Math.sin(a) * radius,
+      }),
+    );
+  }
+  return y;
 }
 
 /** Moves from `from` to `want`; when blocked, slides along x or z, or stays. */
