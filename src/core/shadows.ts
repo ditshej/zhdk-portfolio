@@ -37,3 +37,25 @@ export function saveShadows(
     /* ignore */
   }
 }
+
+/**
+ * Whether to ask once whether shadows should be on: only on a touch device
+ * (where they start off) and only while no choice is stored.
+ */
+export function shouldAskShadows(
+  stored: string | null | undefined,
+  coarsePointer: boolean,
+): boolean {
+  return coarsePointer && stored !== 'on' && stored !== 'off';
+}
+
+/** Reads the stored value (null when missing or when storage throws). */
+export function storedShadows(
+  storage: Pick<Storage, 'getItem'> | undefined,
+): string | null {
+  try {
+    return storage?.getItem(SHADOWS_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}

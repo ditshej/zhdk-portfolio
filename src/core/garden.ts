@@ -1,4 +1,5 @@
 import type { Point } from './actions';
+import { findPath, lineClear } from './pathfind';
 
 /** Where a house stands, relative to the main path. */
 export interface HouseSpot {
@@ -54,12 +55,6 @@ const FLOWER_COUNT = 560;
 const FLOWER_GAP = 0.03; // free space between two flowers
 const BUSH_COUNT = 64;
 const GATE_GAP = 0.11; // half width of the bush gap (radians)
-/** Distance of a signpost from the middle of the path it stands beside. */
-const POST_SIDE = 1.9;
-/** Radius around a signpost that stays free of trees and flowers. */
-export const POST_CLEAR = 1.2;
-/** Steps of the main path from the glass door to the first signpost. */
-const START_POST_STEP = 4;
 
 export interface House {
   titleKey: string;
@@ -97,20 +92,6 @@ export interface Flower {
   scale: number;
 }
 
-/** One arm of a signpost: it points to a house. */
-export interface SignArm {
-  /** Index of the house (`ParkLayout.houses`). */
-  house: number;
-  /** World direction of the arm (radians, atan2(dz, dx)). */
-  angle: number;
-}
-
-/** A signpost beside the path. It never blocks the path (no collision). */
-export interface Signpost {
-  at: Point;
-  arms: SignArm[];
-}
-
 export interface ParkLayout {
   plan: ParkPlan;
   houses: ParkHouse[];
@@ -121,8 +102,6 @@ export interface ParkLayout {
   gate: { at: Point; rotationY: number };
   /** Start of the ghost, on the path just behind the glass door. */
   start: Point;
-  /** First post at the start with all houses, then one post per branch. */
-  signposts: Signpost[];
   trees: Tree[];
   bushes: Point[];
   flowers: Flower[];
@@ -275,73 +254,6 @@ function makeHouse(
 const inCircle = (p: Point, c: Circle, extra = 0): boolean =>
   dist(p, c) < c.r + extra;
 
-/** Unit normal of a polyline at index `i` (left of the walking direction). */
-function normalAt(line: readonly Point[], i: number): Point {
-  const a = line[Math.max(0, i - 1)] as Point;
-  const b = line[Math.min(line.length - 1, i + 1)] as Point;
-  const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-  return { x: -(b.z - a.z) / len, z: (b.x - a.x) / len };
-}
-
-/**
- * Signposts: one at the start with an arm for every house, one at each branch
- * with an arm for its house. A post stands beside the main path on a side that
- * is free of houses, branches, pond, hills and benches; `prefer` is tried first.
- */
-function placeSignposts(
-  plan: ParkPlan,
-  houses: readonly ParkHouse[],
-  mainPath: readonly Point[],
-  branches: readonly (readonly Point[])[],
-): Signpost[] {
-  const free = (p: Point): boolean =>
-    Math.hypot(p.x, p.z) < plan.radius - 2 &&
-    !houses.some((h) => inHouse(h, p, 1.5)) &&
-    !branches.some((b) => polylineDist(p, b) < BRANCH_PATH_WIDTH / 2 + 0.4) &&
-    !inCircle(p, plan.pond, 1.4) &&
-    !plan.hills.some((h) => inCircle(p, h, 0.6)) &&
-    !plan.benches.some((b) => dist(b.at, p) < 1.6);
-  const place = (step: number, prefer: Point | null): Point | null => {
-    const base = mainPath[step];
-    if (!base) return null;
-    const n = normalAt(mainPath, step);
-    const sides = [1, -1];
-    if (prefer && (prefer.x - base.x) * n.x + (prefer.z - base.z) * n.z < 0)
-      sides.reverse();
-    for (const side of sides) {
-      const p = {
-        x: base.x + n.x * side * POST_SIDE,
-        z: base.z + n.z * side * POST_SIDE,
-      };
-      if (free(p)) return p;
-    }
-    return null;
-  };
-  // Top to bottom: the arm that points most away from the camera first. A lower arm
-  // is then never hidden by an upper arm in front of it.
-  const towardCamera = (a: SignArm) => Math.cos(a.angle - Math.PI / 4);
-  const byDepth = (a: SignArm, b: SignArm) => towardCamera(a) - towardCamera(b);
-  const arm = (at: Point, h: House): SignArm => ({
-    house: h.index,
-    angle: readableAngle(h.x - at.x, h.z - at.z),
-  });
-  const posts: Signpost[] = [];
-  const first = place(START_POST_STEP, null);
-  if (first && houses.length > 0)
-    posts.push({
-      at: first,
-      arms: houses.map((h) => arm(first, h)).sort(byDepth),
-    });
-  // Houses on the same anchor share one post.
-  const steps = [...new Set(houses.map((h) => h.anchorStep))];
-  for (const step of steps) {
-    const mine = houses.filter((h) => h.anchorStep === step);
-    const at = place(step, mine[0] as House);
-    if (at) posts.push({ at, arms: mine.map((h) => arm(at, h)).sort(byDepth) });
-  }
-  return posts;
-}
-
 /**
  * Computes the whole park from the plan and the house list. Pure: no DOM, no WebGL.
  * Same input and seed always give the same park.
@@ -369,8 +281,6 @@ export function layoutPark(
     smooth([h.anchor, h.approach, h.door], BRANCH_STEPS),
   );
 
-  const signposts = placeSignposts(plan, houses, mainPath, branches);
-
   const onPath = (p: Point, reach: number): boolean =>
     polylineDist(p, mainPath) <= MAIN_PATH_WIDTH / 2 + reach ||
     branches.some((b) => polylineDist(p, b) <= BRANCH_PATH_WIDTH / 2 + reach);
@@ -378,8 +288,6 @@ export function layoutPark(
     houses.some((h) => inHouse(h, p, margin));
   const nearBench = (p: Point, reach: number): boolean =>
     plan.benches.some((b) => dist(b.at, p) < reach);
-  const nearPost = (p: Point, reach: number): boolean =>
-    signposts.some((s) => dist(s.at, p) < reach);
 
   // Trees in groups, away from everything else.
   const rnd = createRng(seed + 7);
@@ -398,7 +306,6 @@ export function layoutPark(
         !onPath(p, 0.8) &&
         !nearHouse(p, 1.8) &&
         !nearBench(p, 1.6) &&
-        !nearPost(p, POST_CLEAR + TREE_RADIUS + 0.4) &&
         !inCircle(p, plan.pond, 1.2) &&
         !plan.hills.some((h) => inCircle(p, h, 0.8)) &&
         !trees.some((t) => dist(t, p) < 1.6)
@@ -427,7 +334,6 @@ export function layoutPark(
       !onPath(p, r + 0.3) &&
       !nearHouse(p, r + 0.5) &&
       !nearBench(p, 1) &&
-      !nearPost(p, 0.5 + r) &&
       !inCircle(p, plan.pond, r + 0.7) &&
       !plan.hills.some((h) => inCircle(p, h, r + 0.3)) &&
       !trees.some((tr) => dist(tr, p) < tr.r + r + 0.4) &&
@@ -461,7 +367,6 @@ export function layoutPark(
     branches,
     gate: { at: gateAt, rotationY: Math.atan2(-e.x, -e.z) },
     start: { x: e.x * (plan.radius - 1.6), z: e.z * (plan.radius - 1.6) },
-    signposts,
     trees,
     bushes,
     flowers,
@@ -545,20 +450,6 @@ export function doorNear(
   return best;
 }
 
-/**
- * Direction of a sign arm toward (dx, dz), limited to +-45 degrees around the two
- * directions that face the camera (screen right: -pi/4, screen left: 3pi/4), so the
- * text is never seen edge-on. The side follows the screen x of the target.
- */
-export function readableAngle(dx: number, dz: number): number {
-  const right = dx - dz >= 0;
-  const centre = right ? -Math.PI / 4 : (3 * Math.PI) / 4;
-  let d = Math.atan2(dz, dx) - centre;
-  d = Math.atan2(Math.sin(d), Math.cos(d));
-  const lim = Math.PI / 4;
-  return centre + Math.max(-lim, Math.min(lim, d));
-}
-
 /** Waypoints from the start along the paths to the spot in front of a door (for tests). */
 export function routeToHouse(layout: ParkLayout, index: number): Point[] {
   const h = layout.houses[index];
@@ -618,4 +509,33 @@ export function routeFromTo(
   for (let i = mainIndex; i !== goal + dir; i += dir)
     out.push(layout.mainPath[i] as Point);
   return [...out, ...up(index)];
+}
+
+/** Extra clearance of planned paths: more than the reach at which a waypoint counts as passed. */
+const PATH_CLEARANCE = 0.4;
+
+/**
+ * Waypoints for a tap on the ground: around trees, houses and the pond, with
+ * some room to spare so that cutting a corner never ends in an obstacle. A
+ * target that cannot be stood on or reached leads to the nearest point that can.
+ */
+export function walkPath(layout: ParkLayout, from: Point, to: Point): Point[] {
+  const roomy = (p: Point) =>
+    canStand(layout, p, WALKER_RADIUS + PATH_CLEARANCE);
+  const plain = (p: Point) => canStand(layout, p);
+  const opts = { radius: layout.plan.radius };
+  let path = findPath(roomy, from, to, opts);
+  // Starting inside the clearance zone of a tree: search with the plain walker instead.
+  if (path.length === 0 && dist(from, to) > 0.1)
+    path = findPath(plain, from, to, opts);
+  const last = path[path.length - 1] ?? from;
+  // The padded search may stop short of a target that is fine for the walker itself.
+  if (
+    plain(to) &&
+    dist(last, to) > 1e-6 &&
+    dist(last, to) < 2 * PATH_CLEARANCE + 0.5 &&
+    lineClear(plain, last, to)
+  )
+    path.push(to);
+  return path;
 }

@@ -11,6 +11,12 @@ export const de: Messages = {
   'menu.shadows': 'Schatten',
   'menu.on': 'An',
   'menu.off': 'Aus',
+  'projects.open': 'Projekte',
+  'projects.close': 'Schliessen',
+  'projects.title': 'Projekte',
+  'shadowHint.text':
+    'Schatten einschalten? Sieht schöner aus, braucht mehr Strom.',
+  'shadowHint.no': 'Nein danke',
   'room.test-a.title': 'Testraum A',
   'room.test-b.title': 'Testraum B',
   'room.entrance.title': 'Vorraum',

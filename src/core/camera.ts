@@ -180,3 +180,100 @@ export function clampFocus(
     y: Math.min(Math.max(s.y, g.y - my), g.y + my),
   });
 }
+
+/** Seconds the camera takes to blend a house in or out of view. */
+export const KEEP_BLEND_TIME = 1.4;
+/** Rate (per second) at which the focus follows its goal. */
+const FOLLOW_RATE = 8;
+
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/**
+ * The camera focus. It follows the wanted point (the ghost) and, when a house
+ * must stay in view, blends toward the focus that shows the house instead of
+ * jumping there: the blend weight rises and falls over `KEEP_BLEND_TIME`.
+ * Pure: no DOM, no WebGL.
+ */
+export class CameraRig {
+  focus: Point = { x: 0, z: 0 };
+  wanted: Point = { x: 0, z: 0 };
+  private bounds: number | null = null;
+  private keep: readonly Point[] = [];
+  private keepActive = false;
+  private blend = 0;
+  /** Largest focus change of one step, per 1/60 s (for tests), since the last reset. */
+  maxStep = 0;
+
+  constructor(
+    private view: View,
+    private readonly blendTime = KEEP_BLEND_TIME,
+  ) {}
+
+  reset(): void {
+    this.focus = { x: 0, z: 0 };
+    this.wanted = { x: 0, z: 0 };
+    this.bounds = null;
+    this.keep = [];
+    this.keepActive = false;
+    this.blend = 0;
+    this.maxStep = 0;
+  }
+
+  setView(view: View): void {
+    this.view = view;
+  }
+
+  setBounds(radius: number | null): void {
+    this.bounds = radius;
+  }
+
+  /** The house points to keep in view, or null to let go. The release blends out. */
+  setKeep(points: readonly Point[] | null): void {
+    if (points) {
+      this.keep = points;
+      this.keepActive = true;
+    } else {
+      this.keepActive = false;
+    }
+  }
+
+  /** Where the focus would settle now. */
+  goal(): Point {
+    const w = this.wanted;
+    if (this.bounds === null) return w;
+    const plain = clampFocus(w, w, this.view, this.bounds);
+    if (this.blend <= 0 || this.keep.length === 0) return plain;
+    const kept = clampFocus(w, w, this.view, this.bounds, this.keep);
+    const k = smooth(this.blend);
+    return {
+      x: plain.x + (kept.x - plain.x) * k,
+      z: plain.z + (kept.z - plain.z) * k,
+    };
+  }
+
+  /** Jumps to the goal (room start, teleport). */
+  snap(): void {
+    this.blend = this.keepActive ? 1 : 0;
+    this.focus = this.goal();
+  }
+
+  step(dt: number): void {
+    const dir = this.keepActive ? 1 : -1;
+    this.blend = Math.min(
+      1,
+      Math.max(0, this.blend + (dir * dt) / this.blendTime),
+    );
+    if (this.blend === 0 && !this.keepActive) this.keep = [];
+    const g = this.goal();
+    const f = 1 - Math.exp(-FOLLOW_RATE * dt);
+    const next = {
+      x: this.focus.x + (g.x - this.focus.x) * f,
+      z: this.focus.z + (g.z - this.focus.z) * f,
+    };
+    if (dt > 0) {
+      const moved = Math.hypot(next.x - this.focus.x, next.z - this.focus.z);
+      this.maxStep = Math.max(this.maxStep, (moved * (1 / 60)) / dt);
+    }
+    this.focus = next;
+  }
+}

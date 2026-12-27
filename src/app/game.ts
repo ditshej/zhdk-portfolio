@@ -16,7 +16,7 @@ import type { I18n, TranslationKey } from '../i18n';
 import type { RoomRegistry } from '../core/registry';
 import type { Room, RoomModule } from '../core/room';
 import { CAMERA_OFFSET } from '../core/occlusion';
-import { clampFocus, parkOverhang, viewSize, type View } from '../core/camera';
+import { CameraRig, parkOverhang, viewSize, type View } from '../core/camera';
 
 const BACKGROUND = 0xf6efe4;
 
@@ -34,12 +34,10 @@ export class Game {
   /** Set by the entry: shows or hides the room notice. */
   onNotice: (keys: readonly TranslationKey[] | null) => void = () => {};
   private i18n: I18n | null = null;
-  private focus = new Vector3();
-  private focusGoal = new Vector3();
-  private wanted: Point = { x: 0, z: 0 };
-  private cameraBounds: number | null = null;
-  private cameraKeep: readonly Point[] = [];
   private view: View = viewSize(1);
+  private readonly rig = new CameraRig(viewSize(1));
+  private cameraBounds: number | null = null;
+  private readonly focusVec = new Vector3();
   private last = 0;
   /** Simulation speed factor (1 = real time). Only the dev/e2e test hook changes it. */
   timeScale = 1;
@@ -85,29 +83,25 @@ export class Game {
     this.room?.unmount();
     this.onNotice(null);
     this.actions.setTarget(null);
-    this.focus.set(0, 0, 0);
-    this.focusGoal.set(0, 0, 0);
-    this.wanted = { x: 0, z: 0 };
+    this.rig.reset();
     this.cameraBounds = null;
-    this.cameraKeep = [];
     this.room = next.create();
     this.roomModule = next;
     this.room.mount({
       scene: this.scene,
       clearTarget: () => this.actions.clearTarget(),
       setCameraFocus: (p: Point, snap = false) => {
-        this.wanted = p;
-        this.updateFocusGoal();
-        if (snap) this.focus.copy(this.focusGoal);
+        this.rig.wanted = p;
+        if (snap) {
+          this.rig.snap();
+          this.rig.maxStep = 0;
+        }
       },
       setCameraBounds: (radius) => {
         this.cameraBounds = radius;
-        this.updateFocusGoal();
+        this.rig.setBounds(radius);
       },
-      setCameraKeep: (points) => {
-        this.cameraKeep = points ?? [];
-        this.updateFocusGoal();
-      },
+      setCameraKeep: (points) => this.rig.setKeep(points),
       setNotice: (keys) => this.onNotice(keys),
       text: (key) => this.i18n?.t(key) ?? key,
       onLocale: (listener) => this.i18n?.subscribe(listener) ?? (() => {}),
@@ -143,7 +137,7 @@ export class Game {
   }
 
   debugState(): Record<string, unknown> {
-    const focus = { x: this.focus.x, z: this.focus.z };
+    const focus = { ...this.rig.focus };
     return {
       room: this.roomModule?.id ?? null,
       shadows: this.shadowsOn,
@@ -155,6 +149,7 @@ export class Game {
           this.cameraBounds === null
             ? 0
             : parkOverhang(focus, this.view, this.cameraBounds),
+        maxStep: this.rig.maxStep,
       },
     };
   }
@@ -169,9 +164,7 @@ export class Game {
       const stepDt = (dt * this.timeScale) / steps;
       for (let i = 0; i < steps; i++) {
         this.room?.update(stepDt, this.actions.poll());
-        this.updateFocusGoal();
-        // Follow the focus smoothly (frame-rate independent).
-        this.focus.lerp(this.focusGoal, 1 - Math.exp(-8 * stepDt));
+        this.rig.step(stepDt);
       }
       this.placeCamera();
       this.renderer?.render(this.scene, this.camera);
@@ -188,6 +181,11 @@ export class Game {
     this.renderer?.dispose();
   }
 
+  /** Resets the largest-camera-step statistic (for the dev/e2e test hook). */
+  resetCameraStats(): void {
+    this.rig.maxStep = 0;
+  }
+
   /** Screen position of a world point (`y` = height, 0 = floor) in client pixels (for tests). */
   project(x: number, z: number, y = 0): { x: number; y: number } {
     const v = new Vector3(x, y, z).project(this.camera);
@@ -199,23 +197,8 @@ export class Game {
     return { x: left + ((v.x + 1) / 2) * w, y: top + ((1 - v.y) / 2) * h };
   }
 
-  /** The wanted focus, kept inside the park bounds (the view size can change on resize). */
-  private updateFocusGoal(): void {
-    const p =
-      this.cameraBounds === null
-        ? this.wanted
-        : clampFocus(
-            this.wanted,
-            this.wanted,
-            this.view,
-            this.cameraBounds,
-            this.cameraKeep,
-          );
-    this.focusGoal.set(p.x, 0, p.z);
-  }
-
   private placeCamera(): void {
-    const f = this.focus;
+    const f = this.focusVec.set(this.rig.focus.x, 0, this.rig.focus.z);
     this.camera.position.set(
       f.x + CAMERA_OFFSET.x,
       CAMERA_OFFSET.y,
@@ -229,6 +212,7 @@ export class Game {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.view = viewSize(w / h);
+    this.rig.setView(this.view);
     const { width, height } = this.view;
     this.camera.left = -width / 2;
     this.camera.right = width / 2;
