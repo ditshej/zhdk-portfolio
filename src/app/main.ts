@@ -1,10 +1,17 @@
 import { hashForRoom, roomIdFromHash } from '../core/router';
-import { loadShadows, saveShadows } from '../core/shadows';
+import {
+  loadShadows,
+  saveShadows,
+  shouldAskShadows,
+  storedShadows,
+} from '../core/shadows';
 import { createI18n } from '../i18n';
 import { createRoomRegistry } from '../rooms';
 import { Game } from './game';
 import { bindKeyboard } from './input';
 import { Menu } from './menu';
+import { ProjectsOverlay } from './projects';
+import { ShadowHint } from './shadow-hint';
 
 declare global {
   interface Window {
@@ -15,6 +22,7 @@ declare global {
       project(x: number, z: number, y?: number): { x: number; y: number };
       teleport(x: number, z: number): void;
       setTimeScale(n: number): void;
+      resetCameraStats(): void;
     };
   }
 }
@@ -44,25 +52,45 @@ const i18n = createI18n({
 const game = new Game(registry, app);
 game.setI18n(i18n);
 const storage = safeStorage();
-game.setShadows(
-  loadShadows(storage, window.matchMedia('(pointer: coarse)').matches),
-);
-const menu = new Menu({
+const coarse = window.matchMedia('(pointer: coarse)').matches;
+game.setShadows(loadShadows(storage, coarse));
+const shadowHint: ShadowHint = new ShadowHint({
+  root: app,
+  i18n,
+  onChoice: (on) => {
+    game.setShadows(on);
+    saveShadows(storage, on);
+    menu.render();
+  },
+});
+if (shouldAskShadows(storedShadows(storage), coarse)) shadowHint.show();
+const menu: Menu = new Menu({
   root: app,
   registry,
   i18n,
   getActiveRoomId: () => game.currentRoom?.id ?? null,
   hasCanvas: game.canvas !== null,
   getShadows: () => game.shadows,
+  onOpen: () => projects.setOpen(false),
   onShadows: (on) => {
     game.setShadows(on);
     saveShadows(storage, on);
+    // A choice in the menu counts as a choice: the hint never comes back.
+    shadowHint.hide();
   },
   onSelectRoom: (id) => {
     // The hashchange handler does the actual switch, so the URL is the single source of truth.
     if (roomIdFromHash(window.location.hash) === id) return;
     window.location.hash = hashForRoom(id);
   },
+});
+
+const projects = new ProjectsOverlay({
+  root: app,
+  i18n,
+  getRoom: () => game.activeRoom,
+  onPick: (pick) => game.actions.setPick(pick),
+  onOpen: () => menu.setOpen(false),
 });
 
 function syncRoomFromHash(): void {
@@ -72,11 +100,12 @@ function syncRoomFromHash(): void {
     history.replaceState(null, '', hashForRoom(room.id));
   }
   menu.render();
+  projects.render();
 }
 
 window.addEventListener('hashchange', syncRoomFromHash);
 game.onNotice = (keys) => menu.setNotice(keys);
-bindKeyboard(game.actions, () => menu.isOpen);
+bindKeyboard(game.actions, () => menu.isOpen || projects.isOpen);
 syncRoomFromHash();
 game.start();
 
@@ -89,6 +118,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
       game.activeRoom?.teleport?.({ x, z });
       game.actions.setTarget(null);
     },
+    resetCameraStats: () => game.resetCameraStats(),
     setTimeScale: (n) => {
       game.timeScale = Math.max(0.1, Math.min(n, 50));
     },

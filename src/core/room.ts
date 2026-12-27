@@ -28,6 +28,8 @@ export interface Room {
   unmount(): void;
   /** Real shadows on or off (called after mount and on every change). */
   setShadows?(on: boolean): void;
+  /** Entries of the projects list: a pick id (`house:<n>`) and the title key. */
+  projects?(): readonly { pick: string; titleKey: TranslationKey }[];
   /** Test hook: moves the walker to a point (dev/e2e builds only). */
   teleport?(point: Point): void;
   /** Read-only state for tests (exposed via `window.__game` in dev/e2e builds). */

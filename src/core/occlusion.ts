@@ -107,19 +107,6 @@ export function treeHidesPoint(
   );
 }
 
-/** Height and reach of a signpost (post and arms) for the hiding test. */
-export const POST_HEIGHT = 2.6;
-export const POST_REACH = 1.1;
-
-/** Indices (in `posts`) of the signposts that hide the visitor. */
-export function hidingSignposts(posts: readonly Point[], p: Point): number[] {
-  const out: number[] = [];
-  posts.forEach((c, i) => {
-    if (cylinderHidesPoint(c, 0, POST_HEIGHT, POST_REACH, p)) out.push(i);
-  });
-  return out;
-}
-
 /** Indices (in `trees`) of the trees that hide the visitor. */
 export function hidingTrees(trees: readonly Tree[], p: Point): number[] {
   const out: number[] = [];

@@ -18,11 +18,10 @@ type State = {
     focus: Pt;
     view: { width: number; height: number };
     overhang: number;
+    maxStep: number;
   };
   routeHouse: number | null;
-  signLabels: string[];
-  signposts: { at: Pt; arms: { house: number; angle: number }[] }[];
-  postOpacity: number[];
+  signpostCount: number;
   houses: { title: string; x: number; z: number; door: Pt; approach: Pt }[];
   entrance: { gate: Pt; start: Pt };
   routes: Pt[][];
@@ -516,39 +515,22 @@ async function tapHouseBody(
   throw new Error(`no visible point of house ${house}`);
 }
 
-/** Taps the sign of a house on the start signpost. Needs the ghost at the start. */
-async function tapSign(page: Page, isMobile: boolean, s: State, house: number) {
-  const post = s.signposts[0];
-  const k = post?.arms.findIndex((a) => a.house === house) ?? -1;
-  const arm = post?.arms[k];
-  if (!post || !arm) throw new Error('no sign');
-  // Stacked arms can overlap on screen: try spots along the arm until this house is chosen.
-  for (const along of [1.0, 1.5, 0.6, 1.25]) {
-    await tapAt(
-      page,
-      isMobile,
-      {
-        x: post.at.x + Math.cos(arm.angle) * along,
-        z: post.at.z + Math.sin(arm.angle) * along,
-      },
-      2.2 - k * 0.42,
-    );
-    if (await picked(page, house)) break;
-  }
+/** Picks a house in the "Projects" overlay. */
+async function pickProject(page: Page, house: number) {
+  await page.getByTestId('projects-button').click();
+  await page.locator(`[data-pick="house:${house}"]`).click();
 }
 
 for (const house of [0, 1, 2, 3, 4]) {
-  test(`a tap on the sign of house ${house + 1} walks the ghost along the paths to its door`, async ({
+  test(`picking house ${house + 1} in the Projects list walks the ghost along the paths to its door`, async ({
     page,
-    isMobile,
   }) => {
     test.skip(
       !(await hasWebGL(page)),
       'Browser has no WebGL (headless Firefox in the container)',
     );
     await page.goto('/');
-    const s = await state(page);
-    await tapSign(page, isMobile, s, house);
+    await pickProject(page, house);
     await expect
       .poll(async () => (await state(page)).routeHouse, { timeout: 5_000 })
       .toBe(house);
@@ -562,7 +544,7 @@ for (const house of [0, 1, 2, 3, 4]) {
       .toBeNull();
   });
 
-  test(`a tap on house ${house + 1} itself (no sign) walks the ghost to its door`, async ({
+  test(`a tap on house ${house + 1} itself walks the ghost to its door`, async ({
     page,
     isMobile,
   }) => {
@@ -581,14 +563,14 @@ for (const house of [0, 1, 2, 3, 4]) {
   });
 }
 
-test('a key press stops the walk to a house', async ({ page, isMobile }) => {
+test('a key press stops the walk to a house', async ({ page }) => {
   test.skip(
     !(await hasWebGL(page)),
     'Browser has no WebGL (headless Firefox in the container)',
   );
   await page.goto('/');
   const s = await state(page);
-  await tapSign(page, isMobile, s, 4);
+  await pickProject(page, 4);
   await fast(page);
   await expect
     .poll(async () => dist((await state(page)).ghost, s.ghost), {
@@ -618,7 +600,7 @@ test('a movement key and a tap on the ground both cancel the route', async ({
   );
   await page.goto('/');
   const s = await state(page);
-  await tapSign(page, isMobile, s, 3);
+  await pickProject(page, 3);
   await expect
     .poll(async () => (await state(page)).routeHouse, { timeout: 5_000 })
     .toBe(3);
@@ -629,8 +611,7 @@ test('a movement key and a tap on the ground both cancel the route', async ({
       .toBeNull();
     await page.keyboard.up('d');
   }
-  const now = await state(page);
-  await tapSign(page, isMobile, now, 3);
+  await pickProject(page, 3);
   await expect
     .poll(async () => (await state(page)).routeHouse, { timeout: 5_000 })
     .toBe(3);
@@ -638,45 +619,6 @@ test('a movement key and a tap on the ground both cancel the route', async ({
   await expect
     .poll(async () => (await state(page)).routeHouse, { timeout: 5_000 })
     .toBeNull();
-});
-
-test('the signs show the house names and change with the language', async ({
-  page,
-}) => {
-  await page.goto('/');
-  const s = await state(page);
-  const armCount = s.signposts.reduce((n, p) => n + p.arms.length, 0);
-  expect(s.signLabels).toHaveLength(armCount);
-  expect(s.signLabels).toContain('Projekt 1');
-  expect(s.signLabels).not.toContain('Project 1');
-  await page.getByTestId('menu-button').click();
-  await page.locator('[data-locale="en"]').click();
-  await page.keyboard.press('Escape');
-  const en = await state(page);
-  expect(en.signLabels).toContain('Project 1');
-  expect(en.signLabels).not.toContain('Projekt 1');
-});
-
-test('a signpost that hides the ghost turns transparent', async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(
-    !(await hasWebGL(page)),
-    'Browser has no WebGL (headless Firefox in the container)',
-  );
-  await page.goto('/');
-  const s = await state(page);
-  expect(s.postOpacity.every((o) => o === 1)).toBe(true);
-  const post = s.signposts[0];
-  if (!post) throw new Error('no signpost');
-  // Walk to the spot right behind the start post, as seen from the camera.
-  await tapAt(page, isMobile, { x: post.at.x - 0.3, z: post.at.z - 0.3 });
-  await expect
-    .poll(async () => Math.min(...(await state(page)).postOpacity), {
-      timeout: 30_000,
-    })
-    .toBeLessThan(1);
 });
 
 test('the ghost walks over a hill and never sinks into it', async ({
@@ -768,4 +710,246 @@ test('the ghost sits on a bench when it stands still and gets up on a key', asyn
   await page.keyboard.down('d');
   await expect.poll(async () => (await state(page)).seated).toBe(false);
   await page.keyboard.up('d');
+});
+
+test('there are no signposts in the scene', async ({ page }) => {
+  await page.goto('/');
+  expect((await state(page)).signpostCount).toBe(0);
+});
+
+test('the Projects overlay: pick a house, the ghost walks to its door; Escape and a tap outside close it', async ({
+  page,
+}) => {
+  test.skip(
+    !(await hasWebGL(page)),
+    'Browser has no WebGL (headless Firefox in the container)',
+  );
+  await page.goto('/');
+  // German locale (see beforeEach): the button says "Projekte".
+  const button = page.getByTestId('projects-button');
+  await expect(button).toHaveText('Projekte');
+  await button.click();
+  const panel = page.getByTestId('projects-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('[data-pick]')).toHaveText([
+    'Projekt 1',
+    'Projekt 2',
+    'Projekt 3',
+    'Projekt 4',
+    'Projekt 5',
+  ]);
+  // Escape closes without moving the ghost.
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  expect((await state(page)).routeHouse).toBeNull();
+  // A tap outside the card closes it too.
+  await button.click();
+  await expect(panel).toBeVisible();
+  await page
+    .getByTestId('projects-overlay')
+    .click({ position: { x: 4, y: 4 } });
+  await expect(panel).toBeHidden();
+  expect((await state(page)).routeHouse).toBeNull();
+  // The close button.
+  await button.click();
+  await panel.locator('.close').click();
+  await expect(panel).toBeHidden();
+  // Enter on a focused entry picks it.
+  await button.click();
+  await panel.locator('[data-pick="house:2"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toBeHidden();
+  await expect
+    .poll(async () => (await state(page)).routeHouse, { timeout: 5_000 })
+    .toBe(2);
+  await fast(page, 25);
+  await expect
+    .poll(async () => (await state(page)).nearHouse, { timeout: 20_000 })
+    .toBe(2);
+});
+
+test('the Projects overlay is in English with the English locale', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('menu-button').click();
+  await page.locator('[data-locale="en"]').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('projects-button')).toHaveText('Projects');
+});
+
+test('keys do not move the ghost while the Projects overlay is open', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'keyboard test');
+  test.skip(
+    !(await hasWebGL(page)),
+    'Browser has no WebGL (headless Firefox in the container)',
+  );
+  await page.goto('/');
+  const start = (await state(page)).ghost;
+  await page.getByTestId('projects-button').click();
+  await page.keyboard.down('w');
+  // Exception: a negative check needs real frames to pass, there is no state to poll for.
+  await page.waitForTimeout(600);
+  await page.keyboard.up('w');
+  expect(dist((await state(page)).ghost, start)).toBeLessThan(0.01);
+});
+
+test('the shadow hint: shown once on a touch device, "On" turns shadows on for good', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/');
+  const hint = page.getByTestId('shadow-hint');
+  if (!isMobile) {
+    // Desktop: shadows are on by default, no hint.
+    await expect(hint).toBeHidden();
+    expect(
+      ((await state(page)) as unknown as { shadows: boolean }).shadows,
+    ).toBe(true);
+    return;
+  }
+  await expect(hint).toBeVisible();
+  await expect(hint).toContainText('Schatten');
+  expect(((await state(page)) as unknown as { shadows: boolean }).shadows).toBe(
+    false,
+  );
+  await page.getByTestId('shadow-hint-on').tap();
+  await expect(hint).toBeHidden();
+  await expect
+    .poll(
+      async () =>
+        ((await state(page)) as unknown as { shadows: boolean }).shadows,
+    )
+    .toBe(true);
+  await page.reload();
+  await expect(hint).toBeHidden();
+  expect(((await state(page)) as unknown as { shadows: boolean }).shadows).toBe(
+    true,
+  );
+});
+
+test('the shadow hint: "No thanks" keeps shadows off and the hint never returns; a menu choice counts too', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'touch devices only');
+  await page.goto('/');
+  const hint = page.getByTestId('shadow-hint');
+  await expect(hint).toBeVisible();
+  await page.getByTestId('shadow-hint-no').tap();
+  await expect(hint).toBeHidden();
+  await page.reload();
+  await expect(hint).toBeHidden();
+  expect(((await state(page)) as unknown as { shadows: boolean }).shadows).toBe(
+    false,
+  );
+  // A choice in the menu counts as a choice.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(hint).toBeVisible();
+  await page.getByTestId('menu-button').tap();
+  await page.getByTestId('shadows-switch').tap();
+  await expect(hint).toBeHidden();
+  await page.reload();
+  await expect(hint).toBeHidden();
+});
+
+test('a tap on the ground behind a tree: the ghost walks around the tree and arrives', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(
+    !(await hasWebGL(page)),
+    'Browser has no WebGL (headless Firefox in the container)',
+  );
+  await page.goto('/');
+  const s = await state(page);
+  // A tree with a standing spot on each side (the hook throws where nobody can stand).
+  let goal: Pt | null = null;
+  for (const t of s.trees) {
+    const len = Math.hypot(t.x - s.ghost.x, t.z - s.ghost.z) || 1;
+    const dir = { x: (t.x - s.ghost.x) / len, z: (t.z - s.ghost.z) / len };
+    const a = { x: t.x - dir.x * 2.2, z: t.z - dir.z * 2.2 };
+    const b = { x: t.x + dir.x * 2.2, z: t.z + dir.z * 2.2 };
+    const ok = await page.evaluate(
+      ([ax, az, bx, bz]) => {
+        try {
+          window.__game?.teleport(bx as number, bz as number);
+          window.__game?.teleport(ax as number, az as number);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      [a.x, a.z, b.x, b.z],
+    );
+    if (!ok || !(await onScreen(page, b, 0, 40))) continue;
+    await tapAt(page, isMobile, b);
+    // A house in front of the spot takes the tap: stop that walk, try the next tree.
+    await expect
+      .poll(async () => {
+        const cur = await state(page);
+        return cur.target !== null || cur.routeHouse !== null;
+      })
+      .toBe(true);
+    if ((await state(page)).routeHouse !== null) {
+      await page.keyboard.press('Escape');
+      continue;
+    }
+    goal = b;
+    break;
+  }
+  if (!goal) throw new Error('no tree with free spots on both sides');
+  await expect
+    .poll(async () => dist((await state(page)).ghost, goal as Pt), {
+      timeout: 20_000,
+    })
+    .toBeLessThan(0.3);
+});
+
+test('walking past house 5 near its door: the camera moves smoothly', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(
+    !(await hasWebGL(page)),
+    'Browser has no WebGL (headless Firefox in the container)',
+  );
+  await page.goto('/');
+  const s = await state(page);
+  const route = s.routes[4];
+  if (!route) throw new Error('no route');
+  // Start a few steps before the door's reach (4 units) and walk to the door and away again.
+  const from = route[Math.max(0, route.length - 8)] as Pt;
+  await page.evaluate(
+    ([x, z]) => window.__game?.teleport(x as number, z as number),
+    [from.x, from.z],
+  );
+  await page.evaluate(() => window.__game?.resetCameraStats());
+  await pickProject(page, 4);
+  await expect
+    .poll(async () => (await state(page)).nearHouse, { timeout: 20_000 })
+    .toBe(4);
+  // Walk away again (a tap on the ground at the start of the branch).
+  await tapAt(page, isMobile, from);
+  await expect
+    .poll(async () => (await state(page)).nearHouse, { timeout: 20_000 })
+    .toBeNull();
+  // The camera blends out over a moment; let it settle, then read the largest step per 1/60 s.
+  let last = { x: Infinity, z: Infinity };
+  await expect
+    .poll(
+      async () => {
+        const now = (await state(page)).camera.focus;
+        const same = dist(now, last) < 0.01;
+        last = now;
+        return same;
+      },
+      { intervals: [200], timeout: 20_000 },
+    )
+    .toBe(true);
+  expect((await state(page)).camera.maxStep).toBeLessThan(0.15);
 });

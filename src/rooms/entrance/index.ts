@@ -10,6 +10,7 @@ import {
   moveWalker,
   routeFromTo,
   routeToHouse,
+  walkPath,
 } from '../../core/garden';
 import { houseCorners } from '../../core/camera';
 import { followRoute, type RouteProgress } from '../../core/follow';
@@ -19,11 +20,7 @@ import type { Room, RoomContext, RoomModule } from '../../core/room';
 import { FLOWER_SEED, HOUSES, PARK } from './config';
 import { createAmbient, prefersReducedMotion, type Ambient } from './ambient';
 import { createGhost } from './ghost';
-import {
-  hidingHouses,
-  hidingSignposts,
-  hidingTrees,
-} from '../../core/occlusion';
+import { hidingHouses, hidingTrees } from '../../core/occlusion';
 import {
   BENCH_SEAT_HEIGHT,
   applyShadowFlags,
@@ -32,11 +29,9 @@ import {
   disposeTree,
   setHouseOpacity,
   setSunShadows,
-  setSignpostOpacity,
   setTreeOpacity,
   SHADOW_Y,
 } from './scene';
-import { buildSignposts, type Signposts } from './signpost';
 
 const SPEED = 4; // world units per second
 const REACHED = 0.05;
@@ -52,6 +47,15 @@ const SIT_SPEED = 3; // blend per second between standing and sitting
 const SIT_SQUASH = 0.88; // the seated ghost is a little lower
 const TURN = 14; // how fast the ghost turns to its walking direction
 
+/** Objects named `signpost*` in the scene (none since the projects overlay; guards against a return). */
+function countSignposts(root: Group | null): number {
+  let n = 0;
+  root?.traverse((o) => {
+    if (o.name.startsWith('signpost')) n++;
+  });
+  return n;
+}
+
 function createEntrance(): Room {
   const layout = layoutPark(PARK, HOUSES, FLOWER_SEED);
   let ctx: RoomContext | null = null;
@@ -64,8 +68,6 @@ function createEntrance(): Room {
   let target: Point | null = null;
   let keptHouse: number | null = null;
   let nearHouse: number | null = null;
-  let signposts: Signposts | null = null;
-  let stopLocale: (() => void) | null = null;
   // Walking along the paths to a tapped house.
   let route: Point[] | null = null;
   let routeHouse: number | null = null;
@@ -81,8 +83,6 @@ function createEntrance(): Room {
   let shadowsOn = false;
   const opacity = layout.houses.map(() => 1);
   const treeOpacity = layout.trees.map(() => 1);
-  const postOpacity = layout.signposts.map(() => 1);
-  const postCenters = layout.signposts.map((p) => p.at);
 
   return {
     mount(context) {
@@ -90,7 +90,6 @@ function createEntrance(): Room {
       pos = layout.start;
       opacity.fill(1);
       treeOpacity.fill(1);
-      postOpacity.fill(1);
       route = null;
       routeHouse = null;
       sit = STANDING;
@@ -104,13 +103,8 @@ function createEntrance(): Room {
       motionQuery =
         window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
       motionQuery?.addEventListener('change', onMotionChange);
-      const title = (house: number) =>
-        context.text(HOUSES[house]?.titleKey ?? 'room.entrance.title');
-      signposts = buildSignposts(layout.signposts, title);
-      garden.add(signposts.group);
       applyShadowFlags(garden);
       setSunShadows(garden, shadowsOn);
-      stopLocale = context.onLocale(() => signposts?.setLabels(title));
       ghost = createGhost();
       marker = new Mesh(
         new RingGeometry(0.25, 0.4, 24).rotateX(-Math.PI / 2),
@@ -124,6 +118,13 @@ function createEntrance(): Room {
       ghost.rotation.y = heading;
       context.setCameraBounds(layout.plan.radius + PARK_EDGE_MARGIN);
       context.setCameraFocus(pos, true);
+    },
+
+    projects() {
+      return HOUSES.map((h, i) => ({
+        pick: `house:${i}`,
+        titleKey: h.titleKey,
+      }));
     },
 
     setShadows(on) {
@@ -153,9 +154,14 @@ function createEntrance(): Room {
         routeHouse = route ? index : null;
         progress = { index: 0 };
       } else if (actions.target) {
-        // A tap on the ground replaces the route.
-        route = null;
+        // A tap on the ground: walk around trees, bushes and houses to it
+        // (or to the nearest point that can be reached).
+        const found = walkPath(layout, pos, actions.target);
+        ctx.clearTarget();
+        target = null;
+        route = found.length > 0 ? found : null;
         routeHouse = null;
+        progress = { index: 0 };
       }
       if (dir.x !== 0 || dir.z !== 0) {
         // Keyboard movement wins over a pending target.
@@ -287,7 +293,6 @@ function createEntrance(): Room {
         });
       fade(opacity, hidingHouses(layout.houses, pos), setHouseOpacity);
       fade(treeOpacity, hidingTrees(layout.trees, pos), setTreeOpacity);
-      fade(postOpacity, hidingSignposts(postCenters, pos), setSignpostOpacity);
       ambient?.update(time);
       ctx.setCameraFocus(pos);
     },
@@ -315,9 +320,6 @@ function createEntrance(): Room {
       motionQuery?.removeEventListener('change', onMotionChange);
       motionQuery = null;
       ambient = null;
-      stopLocale?.();
-      stopLocale = null;
-      signposts = null;
       route = null;
       routeHouse = null;
       garden = ghost = shadow = marker = null;
@@ -333,21 +335,17 @@ function createEntrance(): Room {
         ghostY,
         groundY: groundHeight(layout, pos),
         hills: layout.plan.hills,
-        target,
+        // Where a tap on the ground leads (end of the walked path), or null.
+        target: route && routeHouse === null ? (route.at(-1) ?? null) : target,
         nearHouse,
         houseOpacity: [...opacity],
         treeOpacity: [...treeOpacity],
-        postOpacity: [...postOpacity],
         routeHouse,
+        signpostCount: countSignposts(garden),
         ambient: ambient?.enabled ?? false,
         sunShadow: shadowsOn,
         seated: sit.seated,
         benches: PARK.benches.map((b) => ({ x: b.at.x, z: b.at.z })),
-        signLabels: signposts?.labels() ?? [],
-        signposts: layout.signposts.map((p) => ({
-          at: p.at,
-          arms: p.arms.map((a) => ({ house: a.house, angle: a.angle })),
-        })),
         trees: layout.trees.map((t) => ({ x: t.x, z: t.z })),
         /** Standing spots behind a tree, seen from the camera (for tests). */
         treeHideSpots: layout.trees.flatMap((t) => {

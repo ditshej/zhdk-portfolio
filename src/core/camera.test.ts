@@ -3,6 +3,8 @@ import type { Point } from './actions';
 import { FLOWER_SEED, HOUSES, PARK } from '../rooms/entrance/config';
 import { layoutPark } from './garden';
 import {
+  CameraRig,
+  KEEP_BLEND_TIME,
   EDGE_SLACK,
   HOUSE_HEIGHT,
   clampFocus,
@@ -13,6 +15,7 @@ import {
   type View,
 } from './camera';
 
+const layout = layoutPark(PARK, HOUSES, FLOWER_SEED);
 const RADIUS = 21.9;
 const views: [string, View][] = [
   ['desktop 1280x800', viewSize(1280 / 800)],
@@ -93,5 +96,83 @@ describe('keepInView with the real houses', () => {
       });
   it('keeps clampFocus unchanged without keep points', () => {
     expect(keepInView({ x: 3, z: 4 }, phoneSmall, [])).toEqual({ x: 3, z: 4 });
+  });
+});
+
+describe.each(views)('CameraRig on %s', (_name, view) => {
+  const house = layout.houses[4];
+  if (!house) throw new Error('no house 5');
+  const corners = houseCorners(house);
+  const door = house.door;
+  const DT = 1 / 60;
+  const MAX_STEP = 0.15; // world units per frame; a ghost walks 0.07
+
+  /** Walks the ghost along the branch to the door and back, like the room does. */
+  function walk(blendTime: number): number {
+    const rig = new CameraRig(view, blendTime);
+    rig.setBounds(RADIUS);
+    const branch = [...(layout.branches[4] ?? [])].reverse();
+    const route = [...branch.slice(0, 0), ...(layout.branches[4] ?? [])];
+    const path = [...route, ...[...route].reverse()];
+    rig.wanted = path[0] as Point;
+    rig.snap();
+    rig.maxStep = 0;
+    let pos = path[0] as Point;
+    let kept = false;
+    for (const wp of path) {
+      for (let i = 0; i < 2000; i++) {
+        const d = Math.hypot(wp.x - pos.x, wp.z - pos.z);
+        if (d < 0.05) break;
+        const f = Math.min(1, (4 * DT) / d);
+        pos = { x: pos.x + (wp.x - pos.x) * f, z: pos.z + (wp.z - pos.z) * f };
+        const near = Math.hypot(pos.x - door.x, pos.z - door.z) < 4;
+        if (near !== kept) {
+          kept = near;
+          rig.setKeep(near ? corners : null);
+        }
+        rig.wanted = pos;
+        rig.step(DT);
+      }
+    }
+    return rig.maxStep;
+  }
+
+  it('moves smoothly when the keep switches on and off', () => {
+    expect(walk(KEEP_BLEND_TIME)).toBeLessThan(MAX_STEP);
+  });
+
+  it('the blend makes the camera calmer than a jump would (guards the test)', () => {
+    expect(walk(KEEP_BLEND_TIME)).toBeLessThan(walk(1e-6) / 2);
+  });
+
+  it('would jump past the limit without a blend on a tall screen', () => {
+    if (view.height < 20) return;
+    expect(walk(1e-6)).toBeGreaterThan(MAX_STEP);
+  });
+
+  it('ends with the house fully in view', () => {
+    const rig = new CameraRig(view);
+    rig.setBounds(RADIUS);
+    rig.wanted = house.door;
+    rig.setKeep(corners);
+    for (let i = 0; i < 600; i++) rig.step(DT);
+    const goal = clampFocus(house.door, house.door, view, RADIUS, corners);
+    expect(Math.hypot(rig.focus.x - goal.x, rig.focus.z - goal.z)).toBeLessThan(
+      0.01,
+    );
+  });
+
+  it('lets go of the keep after blending out', () => {
+    const rig = new CameraRig(view);
+    rig.setBounds(RADIUS);
+    rig.wanted = house.door;
+    rig.setKeep(corners);
+    for (let i = 0; i < 300; i++) rig.step(DT);
+    rig.setKeep(null);
+    for (let i = 0; i < 600; i++) rig.step(DT);
+    const plain = clampFocus(house.door, house.door, view, RADIUS);
+    expect(
+      Math.hypot(rig.focus.x - plain.x, rig.focus.z - plain.z),
+    ).toBeLessThan(0.01);
   });
 });

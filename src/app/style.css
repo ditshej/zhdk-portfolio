@@ -164,3 +164,97 @@ canvas {
 .door-hint[hidden] {
   display: none;
 }
+
+.hud {
+  flex-wrap: wrap;
+}
+
+.room-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projects-button {
+  margin-left: auto;
+}
+
+.projects-button[hidden] {
+  display: none;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgb(31 92 99 / 0.35);
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.overlay-card {
+  width: min(100%, 24rem);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 1rem 1.25rem 1.25rem;
+  border-radius: 1rem;
+  background: var(--panel);
+}
+
+.overlay-card h2 {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.overlay-card ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.overlay-card .btn {
+  width: 100%;
+  text-align: left;
+}
+
+.overlay-card .close {
+  margin-top: 1rem;
+  text-align: center;
+}
+
+.shadow-hint {
+  position: fixed;
+  top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.75rem;
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgb(31 92 99 / 0.2);
+  font-size: 0.9rem;
+}
+
+.shadow-hint[hidden] {
+  display: none;
+}
+
+.shadow-hint p {
+  margin: 0 0 0.5rem;
+}
+
+.shadow-hint-buttons {
+  display: flex;
+  gap: 0.5rem;
+}

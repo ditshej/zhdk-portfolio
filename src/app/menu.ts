@@ -11,6 +11,8 @@ export interface MenuOptions {
   hasCanvas: boolean;
   getShadows: () => boolean;
   onShadows: (on: boolean) => void;
+  /** Called when the menu opens, so other overlays can close. */
+  onOpen?: () => void;
 }
 
 /** HTML overlay: room list and language switch. Keyboard operable, Escape closes it. */
@@ -73,6 +75,7 @@ export class Menu {
   }
 
   setOpen(open: boolean): void {
+    if (open) this.o.onOpen?.();
     this.open = open;
     this.panel.hidden = !open;
     this.toggle.setAttribute('aria-expanded', String(open));

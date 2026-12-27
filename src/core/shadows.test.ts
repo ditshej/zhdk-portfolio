@@ -3,6 +3,8 @@ import {
   loadShadows,
   resolveShadows,
   saveShadows,
+  shouldAskShadows,
+  storedShadows,
   SHADOWS_KEY,
 } from './shadows';
 
@@ -50,5 +52,28 @@ describe('load and save', () => {
     };
     expect(loadShadows(bad, true)).toBe(false);
     expect(() => saveShadows(bad, true)).not.toThrow();
+  });
+});
+
+describe('shouldAskShadows', () => {
+  it('asks only on touch without a stored choice', () => {
+    expect(shouldAskShadows(null, true)).toBe(true);
+    expect(shouldAskShadows(undefined, true)).toBe(true);
+    expect(shouldAskShadows('junk', true)).toBe(true);
+    expect(shouldAskShadows('on', true)).toBe(false);
+    expect(shouldAskShadows('off', true)).toBe(false);
+    expect(shouldAskShadows(null, false)).toBe(false);
+  });
+  it('reads the stored value and survives broken storage', () => {
+    expect(storedShadows(memory('off'))).toBe('off');
+    expect(storedShadows(memory())).toBeNull();
+    expect(storedShadows(undefined)).toBeNull();
+    expect(
+      storedShadows({
+        getItem: () => {
+          throw new Error('private mode');
+        },
+      }),
+    ).toBeNull();
   });
 });

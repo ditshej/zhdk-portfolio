@@ -60,9 +60,9 @@ Further tokens used by the blocks (not shown as swatches in the prototype):
 | Ink 2           | `#3f6a74` | Secondary text          |
 | Coral ink       | `#5a2a22` | Text on Coral           |
 
-### Signposts (entrance garden)
+### Projects overlay and shadow hint (entrance garden)
 
-Wooden post (Trunk) with dark Petrol cap; each arm is a Path-coloured plank with a diamond tip, Petrol text and a small arrow, on both sides. One post at the glass door names every house, one post per branch names its house. Arms point at the house; the top arm points most away from the camera, so no arm hides another. Texts come from the room titles (i18n). Posts have no collision and fade like trees when they hide the ghost.
+The "Projects" button sits in the top bar (pill, Petrol border, like the menu button). It opens a card on a dimmed Petrol backdrop with one full-width pill button per house. Escape, a tap on the backdrop or the close button close it. The shadow hint on touch devices is a small card below the top bar with two pill buttons ("On" active in Petrol, "No thanks").
 
 ### Park tokens (entrance garden)
 

@@ -76,6 +76,12 @@ export class ActionTracker {
     this.pick = point ? pick : null;
   }
 
+  /** Selects an object by id without a floor point (e.g. from the projects list). */
+  setPick(pick: string): void {
+    this.target = null;
+    this.pick = pick;
+  }
+
   /** Snapshot for one frame. Clears the one-shot presses. Cancel also clears the target. */
   poll(): ActionState {
     const h = this.held;
