@@ -1,4 +1,5 @@
 import type { Point } from './actions';
+import { MinHeap } from './heap';
 
 export interface PathOptions {
   /** Radius of the square area (around the origin) that is searched. */
@@ -77,22 +78,20 @@ export function findPath(
   const heuristic = (i: number, j: number) =>
     Math.hypot(i - goal.i, j - goal.j) * cell;
 
-  const open: Node[] = [{ i: start.i, j: start.j, g: 0, parent: null }];
+  // Open list as a binary heap. A better route to a cell is pushed again; the
+  // stale entry is skipped when popped (lazy deletion, via `closed`).
+  const first: Node = { i: start.i, j: start.j, g: 0, parent: null };
+  const open = new MinHeap<Node>();
+  open.push(first, heuristic(start.i, start.j));
   const best = new Map<number, number>([[key(start.i, start.j), 0]]);
   const closed = new Set<number>();
   let reached: Node | null = null;
   // Closest node to the target so far, for targets that cannot be reached.
-  let nearest: Node = open[0] as Node;
+  let nearest: Node = first;
   let nearestH = heuristic(start.i, start.j);
 
-  while (open.length > 0) {
-    let at = 0;
-    for (let n = 1; n < open.length; n++) {
-      const a = open[n] as Node;
-      const b = open[at] as Node;
-      if (a.g + heuristic(a.i, a.j) < b.g + heuristic(b.i, b.j)) at = n;
-    }
-    const cur = open.splice(at, 1)[0] as Node;
+  while (open.size > 0) {
+    const cur = open.pop() as Node;
     const ck = key(cur.i, cur.j);
     if (closed.has(ck)) continue;
     closed.add(ck);
@@ -122,7 +121,7 @@ export function findPath(
         const nk = key(ni, nj);
         if (g >= (best.get(nk) ?? Infinity)) continue;
         best.set(nk, g);
-        open.push({ i: ni, j: nj, g, parent: cur });
+        open.push({ i: ni, j: nj, g, parent: cur }, g + heuristic(ni, nj));
       }
   }
 
