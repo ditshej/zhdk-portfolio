@@ -792,12 +792,23 @@ test('keys held while the Projects overlay opens do not keep walking the ghost',
   );
   await expect(page.getByTestId('projects-panel')).toBeVisible();
   await page.keyboard.down('w');
-  // The overlay blocks input, so the ghost must stand still. Compare two
-  // states a few frames apart (poll until frames have passed).
-  const a = (await state(page)).ghost;
-  await expect
-    .poll(async () => dist((await state(page)).ghost, a), { timeout: 2_000 })
-    .toBeLessThan(0.01);
+  // Put the ghost on a free point so it could move if W were still active.
+  await page.evaluate(
+    ([x, z]) => window.__game?.teleport(x as number, z as number),
+    [start.ghost.x, start.ghost.z],
+  );
+  // Let several frames pass, then check the ghost has not moved.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let n = 0;
+        const tick = () =>
+          ++n >= 30 ? resolve() : requestAnimationFrame(tick);
+        requestAnimationFrame(tick);
+      }),
+  );
+  const after = (await state(page)).ghost;
+  expect(dist(after, start.ghost)).toBeLessThan(0.05);
   await page.keyboard.up('w');
 });
 

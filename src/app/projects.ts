@@ -114,6 +114,8 @@ export class ProjectsOverlay {
       b.textContent = t(entry.titleKey);
       b.addEventListener('click', () => {
         this.setOpen(false);
+        // After a pick, Enter/Space must keep meaning "interact", not "open".
+        this.button.blur();
         this.o.onPick(entry.pick);
       });
       const li = document.createElement('li');
