@@ -258,3 +258,18 @@ canvas {
   display: flex;
   gap: 0.5rem;
 }
+
+/* Handheld rooms: a 160×144 picture scaled by a whole number, sharp pixels, calm border. */
+#app[data-pixel] {
+  background: #2b3135;
+}
+
+#app[data-pixel] canvas {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: auto;
+  height: auto;
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 0.6rem #1b1f22;
+}

@@ -1,0 +1,288 @@
+import { expect, test, type Page } from '@playwright/test';
+
+type Pt = { x: number; z: number };
+type State = {
+  room: string;
+  ghost: Pt;
+  facing: string;
+  grid: { cols: number; rows: number };
+  obstacles: { c: number; r: number }[];
+  target: Pt | null;
+  nearHouse: number | null;
+  houses: { door: Pt; approach: Pt; targetRoom: string | null }[];
+  camera: { focus: Pt };
+};
+
+const hasWebGL = (page: Page) =>
+  page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+const state = (page: Page) =>
+  page.evaluate(() => window.__game?.state() as State);
+const fast = (page: Page, n = 8) =>
+  page.evaluate((k) => window.__game?.setTimeScale(k), n);
+const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
+const teleport = (page: Page, p: Pt) =>
+  page.evaluate(
+    ([x, z]) => window.__game?.teleport(x as number, z as number),
+    [p.x, p.z],
+  );
+/** A spot just in front of a door, close enough to open it (less than 0.6) and standable. */
+const atDoor = (h: { door: Pt; approach: Pt }): Pt => ({
+  x: h.door.x + 0.4 * (h.approach.x - h.door.x),
+  z: h.door.z + 0.4 * (h.approach.z - h.door.z),
+});
+
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', {
+      get: () => ['en'],
+    });
+  });
+});
+
+test.describe('door of house no. 2', () => {
+  test.beforeEach(async ({ page }) => {
+    test.skip(
+      !(await hasWebGL(page)),
+      'Browser has no WebGL (headless Firefox in the container)',
+    );
+  });
+
+  test('opens the room; the other doors stay closed', async ({ page }) => {
+    await page.goto('/#/entrance');
+    const s = await state(page);
+    expect(s.houses.map((h) => h.targetRoom)).toEqual([
+      null,
+      'hub-optcg',
+      null,
+      null,
+      null,
+    ]);
+    // Door no. 3: the hint says "Opening soon" and the room stays.
+    const closed = s.houses[2];
+    if (!closed) throw new Error('no house');
+    await teleport(page, atDoor(closed));
+    await expect(page.getByTestId('door-hint')).toHaveText(
+      'Project 3 – Opening soon',
+    );
+    expect((await state(page)).room).toBe('entrance');
+    await expect(page).toHaveURL(/#\/entrance$/);
+    // Door no. 2 opens.
+    const open = s.houses[1];
+    if (!open) throw new Error('no house');
+    await teleport(page, atDoor(open));
+    await expect(page).toHaveURL(/#\/hub-optcg$/);
+    await expect.poll(async () => (await state(page)).room).toBe('hub-optcg');
+  });
+
+  test('the projects list leads the ghost to the door and into the room', async ({
+    page,
+  }) => {
+    await page.goto('/#/entrance');
+    await fast(page, 25);
+    await page.getByTestId('projects-button').click();
+    await page.locator('[data-pick="house:1"]').click();
+    await expect(page).toHaveURL(/#\/hub-optcg$/, { timeout: 25_000 });
+    await expect.poll(async () => (await state(page)).room).toBe('hub-optcg');
+  });
+
+  test('the exit door and the menu entry lead back to house no. 2', async ({
+    page,
+  }) => {
+    await page.goto('/#/entrance');
+    const s = await state(page);
+    const house = s.houses[1];
+    if (!house) throw new Error('no house');
+    const standsInFront = async () => {
+      const cur = await state(page);
+      expect(cur.room).toBe('entrance');
+      expect(dist(cur.ghost, house.approach)).toBeLessThan(0.01);
+      // Not standing in the door's reach: the room does not open again.
+      await expect(page).toHaveURL(/#\/entrance$/);
+    };
+
+    // Menu entry.
+    await teleport(page, atDoor(house));
+    await expect(page).toHaveURL(/#\/hub-optcg$/);
+    await page.getByTestId('menu-button').click();
+    await expect(page.getByTestId('menu-exit')).toHaveText(
+      'Back to the entrance garden',
+    );
+    await page.getByTestId('menu-exit').click();
+    await expect(page).toHaveURL(/#\/entrance$/);
+    await expect.poll(async () => (await state(page)).room).toBe('entrance');
+    await standsInFront();
+
+    // Exit door: walk down.
+    await teleport(page, atDoor(house));
+    await expect(page).toHaveURL(/#\/hub-optcg$/);
+    await expect.poll(async () => (await state(page)).room).toBe('hub-optcg');
+    await fast(page, 8);
+    const room = await state(page);
+    await teleport(page, { x: 7, z: room.grid.rows - 2.5 });
+    await page.keyboard.down('s');
+    await expect(page).toHaveURL(/#\/entrance$/, { timeout: 15_000 });
+    await page.keyboard.up('s');
+    await expect.poll(async () => (await state(page)).room).toBe('entrance');
+    await standsInFront();
+    // The room does not open again by itself.
+    await expect(page).toHaveURL(/#\/entrance$/);
+  });
+});
+
+test.describe('the room', () => {
+  test.beforeEach(async ({ page }) => {
+    test.skip(
+      !(await hasWebGL(page)),
+      'Browser has no WebGL (headless Firefox in the container)',
+    );
+  });
+
+  test('WASD moves the figure in four directions; Escape stays', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'keyboard test');
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await page.goto('/#/hub-optcg');
+    await fast(page, 4);
+    await teleport(page, { x: 7, z: 6.5 });
+    const hold = async (key: string, move: (d: Pt) => boolean) => {
+      const before = (await state(page)).ghost;
+      await page.keyboard.down(key);
+      await expect
+        .poll(async () => move(sub((await state(page)).ghost, before)), {
+          timeout: 10_000,
+        })
+        .toBe(true);
+      await page.keyboard.up(key);
+    };
+    const sub = (a: Pt, b: Pt): Pt => ({ x: a.x - b.x, z: a.z - b.z });
+    await hold('d', (d) => d.x > 0.5 && Math.abs(d.z) < 1e-6);
+    await hold('a', (d) => d.x < -0.5 && Math.abs(d.z) < 1e-6);
+    await hold('w', (d) => d.z < -0.5 && Math.abs(d.x) < 1e-6);
+    await hold('s', (d) => d.z > 0.5 && Math.abs(d.x) < 1e-6);
+    // Escape does not leave the room.
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/#\/hub-optcg$/);
+    expect((await state(page)).room).toBe('hub-optcg');
+    expect(errors).toEqual([]);
+  });
+
+  test('a tap on the floor walks around an obstacle; walls stop the figure', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto('/#/hub-optcg');
+    await fast(page, 4);
+    const s = await state(page);
+    // Behind the obstacle block in row 3 (columns 3-4), seen from the start.
+    await teleport(page, { x: 3.5, z: 5.5 });
+    const to = { x: 3.5, z: 1.5 };
+    const at = await page.evaluate(
+      ([x, z]) => window.__game?.project(x as number, z as number),
+      [to.x, to.z],
+    );
+    if (!at) throw new Error('no projection');
+    if (isMobile) await page.touchscreen.tap(at.x, at.y);
+    else await page.mouse.click(at.x, at.y);
+    await expect
+      .poll(async () => dist((await state(page)).ghost, to), {
+        timeout: 15_000,
+      })
+      .toBeLessThan(0.15);
+    expect(s.obstacles.some((o) => o.c === 3 && o.r === 3)).toBe(true);
+    // Tap on an obstacle: the figure ends on a free tile next to it.
+    const block = { x: 10.5, z: 7.5 };
+    await teleport(page, { x: 8.5, z: 5.5 });
+    const onBlock = await page.evaluate(
+      ([x, z]) => window.__game?.project(x as number, z as number),
+      [block.x, block.z],
+    );
+    if (!onBlock) throw new Error('no projection');
+    if (isMobile) await page.touchscreen.tap(onBlock.x, onBlock.y);
+    else await page.mouse.click(onBlock.x, onBlock.y);
+    // The route ends next to the obstacle (the nearest reachable tile), not on it.
+    await expect
+      .poll(
+        async () => {
+          const cur = await state(page);
+          return cur.target === null ? dist(cur.ghost, block) : 99;
+        },
+        { timeout: 15_000 },
+      )
+      .toBeLessThan(1.6);
+    expect(dist((await state(page)).ghost, block)).toBeGreaterThan(0.4);
+  });
+
+  test('direct load and reload work; the picture is a whole multiple of 160×144 and sharp', async ({
+    page,
+  }, testInfo) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await page.goto('/#/hub-optcg');
+    await expect.poll(async () => (await state(page)).room).toBe('hub-optcg');
+    await expect(page.getByTestId('room-title')).toHaveText('hub.optcg.ch');
+    const measure = () =>
+      page.evaluate(() => {
+        const c = document.querySelector('canvas');
+        if (!c) return null;
+        const r = c.getBoundingClientRect();
+        return {
+          w: r.width,
+          h: r.height,
+          bufW: c.width,
+          bufH: c.height,
+          rendering: getComputedStyle(c).imageRendering,
+          vw: window.innerWidth,
+          vh: window.innerHeight,
+        };
+      });
+    const m = await measure();
+    if (!m) throw new Error('no canvas');
+    expect(m.bufW).toBe(160);
+    expect(m.bufH).toBe(144);
+    expect(m.w % 160).toBe(0);
+    expect(m.h % 144).toBe(0);
+    expect(m.w / 160).toBe(m.h / 144);
+    expect(m.w / 160).toBeGreaterThanOrEqual(1);
+    expect(['pixelated', 'crisp-edges']).toContain(m.rendering);
+    expect(m.w).toBeLessThanOrEqual(m.vw);
+    expect(m.h).toBeLessThanOrEqual(m.vh);
+    if (process.env['SHOTS_DIR']) {
+      // Exception (screenshots only): let the scene render a few frames first.
+      await page.waitForTimeout(500);
+      await page.screenshot({
+        path: `${process.env['SHOTS_DIR']}/hub-${testInfo.project.name}.png`,
+      });
+    }
+    await page.reload();
+    await expect.poll(async () => (await state(page)).room).toBe('hub-optcg');
+    await expect(page).toHaveURL(/#\/hub-optcg$/);
+    // The camera keeps the 10×9 view inside the room at every corner.
+    const { grid } = await state(page);
+    for (const p of [
+      { x: 1.5, z: 1.5 },
+      { x: grid.cols - 1.5, z: grid.rows - 2.5 },
+    ]) {
+      await teleport(page, p);
+      const cam = (await state(page)).camera.focus;
+      expect(cam.x - 5).toBeGreaterThanOrEqual(0);
+      expect(cam.z - 4.5).toBeGreaterThanOrEqual(0);
+      expect(cam.x + 5).toBeLessThanOrEqual(grid.cols);
+      expect(cam.z + 4.5).toBeLessThanOrEqual(grid.rows);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test('German texts: menu entry and room title', async ({ page }) => {
+    await page.goto('/#/hub-optcg');
+    await page.getByTestId('menu-button').click();
+    await page.locator('[data-locale="de"]').click();
+    await expect(page.getByTestId('menu-exit')).toHaveText(
+      'Zurück zum Vorraum',
+    );
+  });
+});

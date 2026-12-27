@@ -44,6 +44,8 @@ const PARK_EDGE_MARGIN = 1.4; // bush ring (0.3) plus the bush radius, plus a li
 const FADE_SPEED = 5; // opacity change per second
 const SIT_SPEED = 3; // blend per second between standing and sitting
 const SIT_SQUASH = 0.88; // the seated ghost is a little lower
+/** A door with a target room opens when the ghost is this close (less than the 0.9 of the spot in front of it). */
+const DOOR_OPEN_REACH = 0.6;
 const TURN = 14; // how fast the ghost turns to its walking direction
 
 /** Objects named `signpost*` in the scene (none since the projects overlay; guards against a return). */
@@ -79,6 +81,7 @@ function createEntrance(): Room {
   let lastBench: (typeof PARK.benches)[number] | null = null;
   const onMotionChange = () => ambient?.setEnabled(!prefersReducedMotion());
   let ghostY = 0;
+  let leaving = false;
   let shadowsOn = false;
   const opacity = layout.houses.map(() => 1);
   const treeOpacity = layout.trees.map(() => 1);
@@ -95,6 +98,19 @@ function createEntrance(): Room {
       sitBlend = 0;
       lastBench = null;
       heading = layout.gate.rotationY;
+      leaving = false;
+      // Coming back from a project room: stand in front of its door, looking away from it.
+      const from = layout.houses.find(
+        (h) =>
+          h.targetRoom !== undefined && h.targetRoom === context.arrivedFrom,
+      );
+      if (from) {
+        pos = from.approach;
+        heading = Math.atan2(
+          from.approach.x - from.door.x,
+          from.approach.z - from.door.z,
+        );
+      }
       garden = buildPark(layout);
       ambient = createAmbient(layout, garden);
       garden.add(ambient.group);
@@ -149,6 +165,9 @@ function createEntrance(): Room {
         const found = routeFromTo(layout, pos, index);
         ctx.clearTarget();
         target = null;
+        // A door with a room behind it: the last step leads through the door.
+        const door = layout.houses[index];
+        if (found.length > 0 && door?.targetRoom) found.push(door.door);
         route = found.length > 0 ? found : null;
         routeHouse = route ? index : null;
         progress = { index: 0 };
@@ -252,8 +271,19 @@ function createEntrance(): Room {
       const index = house?.index ?? null;
       if (index !== nearHouse) {
         nearHouse = index;
-        const titleKey = house ? HOUSES[house.index]?.titleKey : undefined;
-        ctx.setNotice(titleKey ? [titleKey, 'entrance.doorClosed'] : null);
+        const spec = house ? HOUSES[house.index] : undefined;
+        // Only a closed door shows the notice; a door with a room opens instead.
+        ctx.setNotice(
+          spec && !spec.targetRoom
+            ? [spec.titleKey, 'entrance.doorClosed']
+            : null,
+        );
+      }
+      const opened = doorNear(layout, pos, DOOR_OPEN_REACH);
+      if (opened?.targetRoom && !leaving) {
+        leaving = true;
+        ctx.clearTarget();
+        ctx.goTo(opened.targetRoom);
       }
       // A house close to the ghost stays fully in view, even past the park edge.
       const close = doorNear(layout, pos, KEEP_REACH);
@@ -348,6 +378,7 @@ function createEntrance(): Room {
           z: h.z,
           door: h.door,
           approach: h.approach,
+          targetRoom: h.targetRoom ?? null,
         })),
         entrance: { gate: layout.gate.at, start: layout.start },
         routes: layout.houses.map((h) => routeToHouse(layout, h.index)),

@@ -17,6 +17,8 @@ export const en = {
   'room.test-a.title': 'Test room A',
   'room.test-b.title': 'Test room B',
   'room.entrance.title': 'Entrance garden',
+  'room.hub-optcg.title': 'hub.optcg.ch',
+  'room.hub-optcg.back': 'Back to the entrance garden',
   'house.project1.title': 'Project 1',
   'house.project2.title': 'Project 2',
   'house.project3.title': 'Project 3',

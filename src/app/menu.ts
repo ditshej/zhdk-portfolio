@@ -157,6 +157,22 @@ export class Menu {
       return b;
     });
 
+    // A room can offer a way out (e.g. back to the entrance garden).
+    const exitTo = room?.exitTo;
+    const leave: HTMLElement[] = [];
+    if (exitTo) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn';
+      b.dataset['testid'] = 'menu-exit';
+      b.textContent = t(exitTo.labelKey);
+      b.addEventListener('click', () => {
+        this.o.onSelectRoom(exitTo.room);
+        this.setOpen(false);
+      });
+      leave.push(b);
+    }
+
     const langs = LOCALES.map((l: Locale) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -195,6 +211,7 @@ export class Menu {
 
     this.panel.replaceChildren(
       heading(t('menu.rooms')),
+      ...(leave.length > 0 ? [listOf(leave)] : []),
       listOf(rooms),
       heading(t('menu.language')),
       listOf(langs),

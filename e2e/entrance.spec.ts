@@ -207,11 +207,11 @@ test('click/tap: the ghost walks to a door, the hint shows in English, then goes
     else await page.mouse.click(at.x, at.y);
   };
   const s = await state(page);
-  const door = s.houses[1];
+  const door = s.houses[2];
   if (!door) throw new Error('no door');
   await click(door.approach);
   await expect(page.getByTestId('door-hint')).toHaveText(
-    'Project 2 – Opening soon',
+    'Project 3 – Opening soon',
     { timeout: 15_000 },
   );
   expect((await state(page)).room).toBe('entrance');
