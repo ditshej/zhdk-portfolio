@@ -25,6 +25,7 @@ import type { Point } from '../../core/actions';
 import {
   BRANCH_PATH_WIDTH,
   FLOWER_RADIUS,
+  HILL_HEIGHT_RATIO,
   MAIN_PATH_WIDTH,
   type Circle,
   type Flower,
@@ -186,14 +187,52 @@ function bushes(points: readonly Point[]): InstancedMesh {
   return mesh;
 }
 
+/** Height of the top of a bench seat (the ghost sits at this height later). */
+export const BENCH_SEAT_HEIGHT = 0.46;
+const SLAT_GAP = 0.03;
+const BACK_TILT = 0.2; // radians, the backrest leans back
+
+/**
+ * A park bench: slatted seat and backrest with small gaps, a leaning back,
+ * and two side frames with legs and an armrest. Geometries and materials are shared by all benches.
+ */
 function bench(p: Point, rotationY: number): Group {
   const g = new Group();
-  g.add(
-    box(1.6, 0.12, 0.5, PARK.benchSeat, 0, 0.45, 0),
-    box(1.6, 0.5, 0.1, PARK.benchSeat, 0, 0.8, -0.25),
-    box(0.1, 0.45, 0.4, PARK.benchLeg, -0.65, 0.22, 0),
-    box(0.1, 0.45, 0.4, PARK.benchLeg, 0.65, 0.22, 0),
-  );
+  const wood = PARK.benchSeat;
+  const metal = PARK.benchLeg;
+  const slatLength = 1.72;
+  const sideX = 0.87;
+
+  // Seat: four slats from the back (-z) to the front.
+  const seatSlat = 0.1;
+  const seatY = BENCH_SEAT_HEIGHT - 0.02;
+  for (let k = 0; k < 4; k++) {
+    const z = -0.2 + k * (seatSlat + SLAT_GAP);
+    g.add(box(slatLength, 0.04, seatSlat, wood, 0, seatY, z));
+  }
+  // Backrest: three slats on a line that leans back.
+  const backBase = { y: BENCH_SEAT_HEIGHT + 0.08, z: -0.26 };
+  const lean = (y: number) => -(y - backBase.y) * Math.tan(BACK_TILT);
+  for (let k = 0; k < 3; k++) {
+    const y = backBase.y + 0.04 + k * 0.14;
+    const slat = box(slatLength, 0.11, 0.03, wood, 0, y, backBase.z + lean(y));
+    slat.rotation.x = -BACK_TILT;
+    g.add(slat);
+  }
+  for (const side of [-1, 1]) {
+    const x = side * sideX;
+    // Legs, a rail under the seat, a leaning back post, an armrest and its front post.
+    g.add(
+      box(0.05, 0.44, 0.05, metal, x, 0.22, 0.22),
+      box(0.05, 0.44, 0.05, metal, x, 0.22, -0.2),
+      box(0.05, 0.04, 0.52, metal, x, 0.4, 0.01),
+      box(0.04, 0.24, 0.04, metal, x, 0.58, 0.22),
+      box(0.07, 0.04, 0.56, metal, x, 0.7, -0.02),
+    );
+    const post = box(0.05, 0.56, 0.04, metal, x, 0.68, -0.2 + lean(0.68));
+    post.rotation.x = -BACK_TILT;
+    g.add(post);
+  }
   g.position.set(p.x, 0, p.z);
   g.rotation.y = rotationY;
   return g;
@@ -201,7 +240,7 @@ function bench(p: Point, rotationY: number): Group {
 
 function hill(h: Circle): Mesh {
   const m = new Mesh(new SphereGeometry(h.r, 28, 14), lambert(PARK.hill));
-  m.scale.y = 0.38;
+  m.scale.y = HILL_HEIGHT_RATIO;
   m.position.set(h.x, 0, h.z);
   return m;
 }

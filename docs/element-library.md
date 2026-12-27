@@ -75,8 +75,8 @@ Defined in one place in code: `src/rooms/vorraum/palette.ts`. `scene.ts` uses on
 | Path       | `#f0e0c8`                               | Paths                      |
 | Pond rim   | `#9cc8e8`                               | Pond edge                  |
 | Pond water | `#b6d8f0`                               | Pond water                 |
-| Bench seat | `#ffc2b4`                               | Bench seat and back        |
-| Bench leg  | `#2e7d82`                               | Bench legs                 |
+| Bench seat | `#ffc2b4`                               | Bench slats (seat, back)   |
+| Bench leg  | `#2e7d82`                               | Bench frame (legs, arms)   |
 | House wall | `#b6d8f0`                               | Houses                     |
 | House top  | `#dcecf8`                               | House roof cap, glass door |
 | Frame      | `#ffffff`                               | Door and gate frames       |

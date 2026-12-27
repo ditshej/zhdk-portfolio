@@ -5,6 +5,9 @@ import {
   FLOWER_RADIUS,
   MAIN_PATH_WIDTH,
   canStand,
+  groundHeight,
+  groundHeightAround,
+  HILL_HEIGHT_RATIO,
   createRng,
   doorNear,
   housesOverlap,
@@ -198,7 +201,6 @@ describe('walking', () => {
     expect(canStand(layout, PARK.pond)).toBe(false);
     expect(canStand(layout, at(layout.trees, 0))).toBe(false);
     expect(canStand(layout, { x: 100, z: 100 })).toBe(false);
-    expect(canStand(layout, { x: PARK.hills[0]?.x ?? 0, z: 5 })).toBe(false);
   });
   it('lets the walker stand in front of every door', () => {
     for (const h of layout.houses)
@@ -264,5 +266,31 @@ describe('geometry helpers', () => {
     expect(segDist({ x: 1, z: 1 }, a, a)).toBeCloseTo(Math.SQRT2);
     expect(polylineDist({ x: 2, z: 3 }, [a, b])).toBeCloseTo(3);
     expect(polylineDist({ x: 2, z: 3 }, [])).toBe(Infinity);
+  });
+});
+
+describe('ground height', () => {
+  const hill = at(PARK.hills, 0);
+  it('is the dome height in the middle, 0 at the rim and outside', () => {
+    expect(groundHeight(layout, hill)).toBeCloseTo(hill.r * HILL_HEIGHT_RATIO);
+    expect(groundHeight(layout, { x: hill.x + hill.r, z: hill.z })).toBe(0);
+    expect(groundHeight(layout, { x: hill.x + hill.r + 1, z: hill.z })).toBe(0);
+    expect(groundHeight(layout, layout.start)).toBe(0);
+  });
+  it('rises without a jump from the rim to the middle', () => {
+    let last = 0;
+    for (let d = hill.r; d >= 0; d -= 0.05) {
+      const y = groundHeight(layout, { x: hill.x + d, z: hill.z });
+      expect(y).toBeGreaterThanOrEqual(last);
+      last = y;
+    }
+  });
+  it('lets the walker stand on a hill; the disc height covers the rim', () => {
+    expect(canStand(layout, hill)).toBe(true);
+    const p = { x: hill.x + hill.r + 0.2, z: hill.z };
+    expect(groundHeightAround(layout, p, 0.35)).toBeGreaterThan(0);
+    expect(groundHeightAround(layout, p, 0.35)).toBeGreaterThanOrEqual(
+      groundHeight(layout, p),
+    );
   });
 });
