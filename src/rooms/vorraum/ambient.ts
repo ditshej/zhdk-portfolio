@@ -42,6 +42,10 @@ export interface Ambient {
 export function createAmbient(layout: ParkLayout, garden: Object3D): Ambient {
   const group = new Group();
   const pond: Circle = layout.plan.pond;
+  // Looked up once: a name search walks the whole scene.
+  const crowns = layout.trees.map((_, i) =>
+    garden.getObjectByName(treeName(i)),
+  );
 
   const ringGeometry = new RingGeometry(0.92, 1, 40).rotateX(-Math.PI / 2);
   const rings = Array.from({ length: RINGS }, () => {
@@ -88,7 +92,7 @@ export function createAmbient(layout: ParkLayout, garden: Object3D): Ambient {
       ring.material.opacity = 0.55 * (1 - t);
     });
     layout.trees.forEach((t, i) => {
-      const tree = garden.getObjectByName(treeName(i));
+      const tree = crowns[i];
       if (!tree) return;
       tree.rotation.z = SWAY * Math.sin(time * 0.9 + t.x * 0.7);
       tree.rotation.x = SWAY * 0.6 * Math.sin(time * 0.7 + t.z * 0.5);
@@ -115,9 +119,7 @@ export function createAmbient(layout: ParkLayout, garden: Object3D): Ambient {
       enabled = on;
       group.visible = on;
       if (!on) {
-        layout.trees.forEach((_, i) => {
-          garden.getObjectByName(treeName(i))?.rotation.set(0, 0, 0);
-        });
+        crowns.forEach((tree) => tree?.rotation.set(0, 0, 0));
       }
     },
   };

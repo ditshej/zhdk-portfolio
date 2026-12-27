@@ -573,10 +573,9 @@ for (const house of [0, 1, 2, 3, 4]) {
     );
     await page.goto('/');
     const s = await state(page);
+    // tapHouseBody returns once the tap chose this house (routeHouse polled there);
+    // the short route may already be over, so it is not polled a second time.
     await tapHouseBody(page, isMobile, s, house);
-    await expect
-      .poll(async () => (await state(page)).routeHouse, { timeout: 5_000 })
-      .toBe(house);
     await expect
       .poll(async () => (await state(page)).nearHouse, { timeout: 15_000 })
       .toBe(house);
