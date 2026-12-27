@@ -41,6 +41,10 @@ Portfolio website for the ZHdK application (Bachelor Game Design). Domain: zhdk-
 
 - Planned: static site on Plesk at Metanet (see `docs/plan.md`). No deployment without an explicit task.
 
+## Merge
+
+Merge: self
+
 ## Enforcement
 
 - Hooks and CI come from the rig-enforcement skill (base version 9). Do not edit `.claude/settings.json`, `.claude/hooks/base/`, `.githooks/base/` or `docs/ai-review/base.md`; project rules go into the `project/` folders and `docs/ai-review/project.md`. Only the neutral `security` and `gitleaks` jobs come from `ditshej/rig-ci@v1` (changes go to Galadriel). The project's own `quality` job checks only the repository files so far; once the stack is chosen, it gets the stack's formatter, static analysis, tests with coverage and dependency audit.
