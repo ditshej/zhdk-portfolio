@@ -12,6 +12,8 @@ declare global {
       state(): Record<string, unknown>;
       locale(): string;
       project(x: number, z: number): { x: number; y: number };
+      teleport(x: number, z: number): void;
+      setTimeScale(n: number): void;
     };
   }
 }
@@ -72,5 +74,12 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
     state: () => game.debugState(),
     locale: () => i18n.locale,
     project: (x, z) => game.project(x, z),
+    teleport: (x, z) => {
+      game.activeRoom?.teleport?.({ x, z });
+      game.actions.setTarget(null);
+    },
+    setTimeScale: (n) => {
+      game.timeScale = Math.max(0.1, Math.min(n, 50));
+    },
   };
 }
