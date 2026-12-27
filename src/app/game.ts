@@ -1,5 +1,8 @@
 import {
   OrthographicCamera,
+  PCFSoftShadowMap,
+  Material,
+  Mesh,
   Object3D,
   Plane,
   Raycaster,
@@ -41,6 +44,7 @@ export class Game {
   /** Simulation speed factor (1 = real time). Only the dev/e2e test hook changes it. */
   timeScale = 1;
   private frame = 0;
+  private shadowsOn = false;
 
   constructor(
     private readonly registry: RoomRegistry,
@@ -108,13 +112,41 @@ export class Game {
       text: (key) => this.i18n?.t(key) ?? key,
       onLocale: (listener) => this.i18n?.subscribe(listener) ?? (() => {}),
     });
+    this.applyShadows();
     return next;
+  }
+
+  get shadows(): boolean {
+    return this.shadowsOn;
+  }
+
+  /** Real shadows on or off. The shadow map is static: it is computed once per change, not per frame. */
+  setShadows(on: boolean): void {
+    this.shadowsOn = on;
+    this.applyShadows();
+  }
+
+  private applyShadows(): void {
+    this.room?.setShadows?.(this.shadowsOn);
+    const r = this.renderer;
+    if (!r) return;
+    r.shadowMap.enabled = this.shadowsOn;
+    r.shadowMap.autoUpdate = false;
+    // One shadow pass at the next frame; materials must be rebuilt with or without shadow code.
+    r.shadowMap.needsUpdate = this.shadowsOn;
+    this.scene.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      for (const m of ([] as Material[]).concat(o.material)) {
+        m.needsUpdate = true;
+      }
+    });
   }
 
   debugState(): Record<string, unknown> {
     const focus = { x: this.focus.x, z: this.focus.z };
     return {
       room: this.roomModule?.id ?? null,
+      shadows: this.shadowsOn,
       ...this.room?.debugState?.(),
       camera: {
         focus,
@@ -238,6 +270,8 @@ function createRenderer(): WebGLRenderer | null {
     const renderer = new WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(BACKGROUND);
+    renderer.shadowMap.type = PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
     return renderer;
   } catch {
     return null;

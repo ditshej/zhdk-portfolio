@@ -198,3 +198,22 @@ test('shows a notice when the browser has no WebGL', async ({ page }) => {
   await expect(page.getByTestId('no-webgl-notice')).toBeVisible();
   await expect(page.locator('canvas')).toHaveCount(0);
 });
+
+test('shadows: default follows the device, the menu switch persists', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/');
+  const shadows = () =>
+    page.evaluate(() => window.__game?.state()['shadows'] as boolean);
+  // Touch devices start without shadows, all others with.
+  await expect.poll(shadows).toBe(!isMobile);
+  await page.getByTestId('menu-button').click();
+  const sw = page.getByTestId('shadows-switch');
+  await expect(sw).toHaveAttribute('aria-checked', String(!isMobile));
+  await sw.click();
+  await expect.poll(shadows).toBe(isMobile);
+  await expect(sw).toHaveAttribute('aria-checked', String(isMobile));
+  await page.reload();
+  await expect.poll(shadows).toBe(isMobile);
+});

@@ -26,6 +26,8 @@ export interface Room {
   mount(ctx: RoomContext): void;
   update(dt: number, actions: ActionState): void;
   unmount(): void;
+  /** Real shadows on or off (called after mount and on every change). */
+  setShadows?(on: boolean): void;
   /** Test hook: moves the walker to a point (dev/e2e builds only). */
   teleport?(point: Point): void;
   /** Read-only state for tests (exposed via `window.__game` in dev/e2e builds). */

@@ -26,10 +26,12 @@ import {
 } from '../../core/occlusion';
 import {
   BENCH_SEAT_HEIGHT,
+  applyShadowFlags,
   buildPark,
   createShadow,
   disposeTree,
   setHouseOpacity,
+  setSunShadows,
   setSignpostOpacity,
   setTreeOpacity,
   SHADOW_Y,
@@ -76,6 +78,7 @@ function createVorraum(): Room {
   let lastBench: (typeof PARK.benches)[number] | null = null;
   const onMotionChange = () => ambient?.setEnabled(!prefersReducedMotion());
   let ghostY = 0;
+  let shadowsOn = false;
   const opacity = layout.houses.map(() => 1);
   const treeOpacity = layout.trees.map(() => 1);
   const postOpacity = layout.signposts.map(() => 1);
@@ -105,6 +108,8 @@ function createVorraum(): Room {
         context.text(HOUSES[house]?.titleKey ?? 'room.vorraum.title');
       signposts = buildSignposts(layout.signposts, title);
       garden.add(signposts.group);
+      applyShadowFlags(garden);
+      setSunShadows(garden, shadowsOn);
       stopLocale = context.onLocale(() => signposts?.setLabels(title));
       ghost = createGhost();
       marker = new Mesh(
@@ -119,6 +124,11 @@ function createVorraum(): Room {
       ghost.rotation.y = heading;
       context.setCameraBounds(layout.plan.radius + PARK_EDGE_MARGIN);
       context.setCameraFocus(pos, true);
+    },
+
+    setShadows(on) {
+      shadowsOn = on;
+      if (garden) setSunShadows(garden, on);
     },
 
     update(dt, actions: ActionState) {
@@ -330,6 +340,7 @@ function createVorraum(): Room {
         postOpacity: [...postOpacity],
         routeHouse,
         ambient: ambient?.enabled ?? false,
+        sunShadow: shadowsOn,
         seated: sit.seated,
         benches: PARK.benches.map((b) => ({ x: b.at.x, z: b.at.z })),
         signLabels: signposts?.labels() ?? [],
