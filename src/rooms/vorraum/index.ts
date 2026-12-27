@@ -3,6 +3,9 @@ import type { ActionState, Point } from '../../core/actions';
 import {
   canStand,
   doorNear,
+  groundHeight,
+  groundHeightAround,
+  WALKER_RADIUS,
   layoutPark,
   moveWalker,
   routeToHouse,
@@ -26,6 +29,7 @@ const REACHED = 0.05;
 const FADE_OPACITY = 0.3; // a house or tree that hides the ghost
 const HOVER = 0.2; // the ghost floats above its shadow
 const BOB = 0.04;
+const SHADOW_RADIUS = 0.55;
 const PARK_EDGE_MARGIN = 1.4; // bush ring (0.3) plus the bush radius, plus a little
 const FADE_SPEED = 5; // opacity change per second
 const TURN = 14; // how fast the ghost turns to its walking direction
@@ -42,6 +46,7 @@ function createVorraum(): Room {
   let target: Point | null = null;
   let nearHouse: number | null = null;
   let time = 0;
+  let ghostY = 0;
   const opacity = layout.houses.map(() => 1);
   const treeOpacity = layout.trees.map(() => 1);
 
@@ -114,8 +119,17 @@ function createVorraum(): Room {
         pos = next;
       }
 
-      ghost.position.set(pos.x, HOVER + BOB * Math.sin(time * 4), pos.z);
-      shadow.position.set(pos.x, SHADOW_Y, pos.z);
+      // On a hill the ghost and its shadow follow the dome surface.
+      ghostY =
+        groundHeightAround(layout, pos, WALKER_RADIUS) +
+        HOVER +
+        BOB * Math.sin(time * 4);
+      ghost.position.set(pos.x, ghostY, pos.z);
+      shadow.position.set(
+        pos.x,
+        SHADOW_Y + groundHeightAround(layout, pos, SHADOW_RADIUS),
+        pos.z,
+      );
       ghost.rotation.y = heading;
       marker.visible = target !== null;
       if (target) marker.position.set(target.x, 0.06, target.z);
@@ -177,6 +191,9 @@ function createVorraum(): Room {
     debugState() {
       return {
         ghost: { x: pos.x, z: pos.z },
+        ghostY,
+        groundY: groundHeight(layout, pos),
+        hills: layout.plan.hills,
         target,
         nearHouse,
         houseOpacity: [...opacity],

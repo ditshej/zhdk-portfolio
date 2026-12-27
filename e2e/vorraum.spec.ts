@@ -4,6 +4,9 @@ type Pt = { x: number; z: number };
 type State = {
   room: string;
   ghost: Pt;
+  ghostY: number;
+  groundY: number;
+  hills: (Pt & { r: number })[];
   target: Pt | null;
   nearHouse: number | null;
   houseOpacity: number[];
@@ -405,5 +408,58 @@ test('the hint shows only the tap text on touch devices and the keys on desktop'
     expect(box?.height ?? 99).toBeLessThan(40); // one line
   } else {
     await expect(hint).toContainText('WASD');
+  }
+});
+
+test('the ghost walks over a hill and never sinks into it', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  test.skip(
+    !(await hasWebGL(page)),
+    'Browser has no WebGL (headless Firefox in the container)',
+  );
+  await page.goto('/#/vorraum');
+  const s = await state(page);
+  // The first hill: a straight walk from the start reaches it.
+  const hill = s.hills[0];
+  if (!hill) throw new Error('no hill');
+  test.setTimeout(90_000);
+  const click = async (p: Pt) => {
+    const at = await page.evaluate(
+      ([x, z]) => window.__game?.project(x as number, z as number),
+      [p.x, p.z],
+    );
+    if (!at) throw new Error('no projection');
+    if (isMobile) await page.touchscreen.tap(at.x, at.y);
+    else await page.mouse.click(at.x, at.y);
+  };
+  let sawSlope = false;
+  await expect
+    .poll(
+      async () => {
+        const cur = await state(page);
+        if (cur.target === null) {
+          // The hill is off screen: tap in hops of at most 6 units towards it.
+          const d = dist(cur.ghost, hill);
+          const k = Math.min(1, 6 / Math.max(d, 1e-6));
+          await click({
+            x: cur.ghost.x + (hill.x - cur.ghost.x) * k,
+            z: cur.ghost.z + (hill.z - cur.ghost.z) * k,
+          });
+        }
+        // Never below the ground (the ghost hovers above the surface).
+        expect(cur.ghostY).toBeGreaterThanOrEqual(cur.groundY);
+        if (cur.groundY > 0.3) sawSlope = true;
+        return sawSlope && dist(cur.ghost, hill) < 1.5;
+      },
+      { timeout: 60_000, intervals: [50] },
+    )
+    .toBe(true);
+  if (process.env['SHOTS_DIR']) {
+    await page.waitForTimeout(400);
+    await page.screenshot({
+      path: `${process.env['SHOTS_DIR']}/hill-${testInfo.project.name}.png`,
+    });
   }
 });

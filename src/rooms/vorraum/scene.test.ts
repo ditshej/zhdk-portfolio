@@ -41,3 +41,16 @@ describe('buildPark', () => {
     }).not.toThrow();
   });
 });
+
+describe('benches', () => {
+  it('use two merged geometries shared by all benches', () => {
+    const layout = layoutPark(PARK, HOUSES, FLOWER_SEED);
+    const geos = new Set<object>();
+    buildPark(layout).traverse((o) => {
+      if (o instanceof Mesh && o.geometry.type === 'BufferGeometry')
+        geos.add(o.geometry);
+    });
+    expect(PARK.benches.length).toBeGreaterThan(1);
+    expect(geos.size).toBe(2);
+  });
+});
