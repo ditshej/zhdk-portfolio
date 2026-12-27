@@ -27,13 +27,15 @@ import {
   scatterFlowers,
   type Flower,
   type GardenLayout,
+  type House,
 } from '../../core/garden';
+import type { Point } from '../../core/actions';
 
-const SAND = 0xf0e0c8;
-const GRASS = 0xbfe3cc;
-const HEDGE = 0x6fb593;
+export const SAND = 0xf0e0c8;
+export const GRASS = 0xbfe3cc;
+export const HEDGE = 0x6fb593;
 // Flower species: petal colour and number of petals (circle segments).
-const SPECIES = [
+export const SPECIES = [
   { color: 0xffc2b4, sides: 5 },
   { color: 0xffd59a, sides: 6 },
   { color: 0xb6d8f0, sides: 8 },
@@ -42,10 +44,11 @@ const SPECIES = [
 
 const houseName = (index: number) => `house-${index}`;
 
-const lambert = (color: number) => new MeshLambertMaterial({ color });
-const flat = (geometry: BufferGeometry) => geometry.rotateX(-Math.PI / 2);
+export const lambert = (color: number) => new MeshLambertMaterial({ color });
+export const flat = (geometry: BufferGeometry) =>
+  geometry.rotateX(-Math.PI / 2);
 
-function box(
+export function box(
   w: number,
   h: number,
   d: number,
@@ -61,7 +64,7 @@ function box(
   return m;
 }
 
-function flowerMeshes(flowers: Flower[], y: number): InstancedMesh[] {
+export function flowerMeshes(flowers: Flower[], y: number): InstancedMesh[] {
   return SPECIES.map((s, i) => {
     const mine = flowers.filter((f) => f.species === i);
     const mesh = new InstancedMesh(
@@ -155,51 +158,54 @@ export function buildGarden(layout: GardenLayout, seed: number): Group {
     );
   }
 
-  for (const h of layout.houses) {
-    const wall = box(
-      h.width,
-      2.6,
-      h.depth,
-      0xb6d8f0,
-      h.x,
-      1.3,
-      h.z,
-      h.rotationY,
-    );
-    const top = box(
-      h.width + 0.2,
-      0.2,
-      h.depth + 0.2,
-      0xdcecf8,
-      h.x,
-      2.7,
-      h.z,
-      h.rotationY,
-    );
-    const door = new Group();
-    door.position.set(h.door.x, 0, h.door.z);
-    door.rotation.y = h.rotationY;
-    // In the frame of the house, the door wall is at local -z.
-    const frame = box(1.3, 1.9, 0.1, 0xffffff, 0, 0.95, -0.02);
-    const leaf = box(1.0, 1.7, 0.12, 0x2e7d82, 0, 0.85, -0.04);
-    const knob = new Mesh(
-      new CylinderGeometry(0.06, 0.06, 0.08, 8),
-      lambert(0xd8b24a),
-    );
-    knob.rotation.x = Math.PI / 2;
-    knob.position.set(0.3, 0.85, -0.12);
-    door.add(frame, leaf, knob);
-    const house = new Group();
-    house.name = houseName(h.index);
-    house.add(wall, top, door);
-    add(house);
-  }
+  for (const h of layout.houses) add(buildHouse(h));
 
-  // Glass door in the hedge gap at the entrance.
+  add(buildGate(layout.entrance.gate, layout.entrance.rotationY));
+  return root;
+}
+
+/** One house with its door (named `house-<index>` so it can fade). */
+export function buildHouse(h: House): Group {
+  const wall = box(h.width, 2.6, h.depth, 0xb6d8f0, h.x, 1.3, h.z, h.rotationY);
+  const top = box(
+    h.width + 0.2,
+    0.2,
+    h.depth + 0.2,
+    0xdcecf8,
+    h.x,
+    2.7,
+    h.z,
+    h.rotationY,
+  );
+  const door = new Group();
+  door.position.set(h.door.x, 0, h.door.z);
+  door.rotation.y = h.rotationY;
+  // In the frame of the house, the door wall is at local -z.
+  const frame = box(1.3, 1.9, 0.1, 0xffffff, 0, 0.95, -0.02);
+  const leaf = box(1.0, 1.7, 0.12, 0x2e7d82, 0, 0.85, -0.04);
+  const knob = new Mesh(
+    new CylinderGeometry(0.06, 0.06, 0.08, 8),
+    lambert(0xd8b24a),
+  );
+  knob.rotation.x = Math.PI / 2;
+  knob.position.set(0.3, 0.85, -0.12);
+  door.add(frame, leaf, knob);
+  const house = new Group();
+  house.name = houseName(h.index);
+  house.add(wall, top, door);
+  return house;
+}
+
+/** The glass door in a gap; `width` is the clear width between the posts. */
+export function buildGate(
+  at: Point,
+  rotationY: number,
+  width = PATH_WIDTH + 0.5,
+): Group {
   const gate = new Group();
-  gate.position.set(layout.entrance.gate.x, 0, layout.entrance.gate.z);
-  gate.rotation.y = layout.entrance.rotationY;
-  const half = PATH_WIDTH / 2 + 0.25;
+  gate.position.set(at.x, 0, at.z);
+  gate.rotation.y = rotationY;
+  const half = width / 2;
   const glass = new Mesh(
     new PlaneGeometry(half * 2, 2.2),
     new MeshBasicMaterial({
@@ -218,8 +224,7 @@ export function buildGarden(layout: GardenLayout, seed: number): Group {
     box(0.14, 2.3, 0.14, 0xffffff, half, 1.15, 0),
     box(half * 2 + 0.14, 0.14, 0.14, 0xffffff, 0, 2.3, 0),
   );
-  add(gate);
-  return root;
+  return gate;
 }
 
 /** Fades one house (all its meshes) between invisible (0) and solid (1). */
@@ -243,7 +248,7 @@ export function setHouseOpacity(
   });
 }
 
-function sun(): DirectionalLight {
+export function sun(): DirectionalLight {
   const light = new DirectionalLight(0xffffff, 1.2);
   light.position.set(-4, 10, 6);
   return light;
