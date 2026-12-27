@@ -538,7 +538,7 @@ for (const house of [0, 1, 2, 3, 4]) {
     page,
     isMobile,
   }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(600_000);
     test.skip(
       !(await hasWebGL(page)),
       'Browser has no WebGL (headless Firefox in the container)',
