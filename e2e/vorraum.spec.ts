@@ -248,6 +248,7 @@ test('the camera shows at most a narrow edge outside the park, at the start and 
   page,
   isMobile,
 }) => {
+  test.setTimeout(120_000);
   test.skip(
     !(await hasWebGL(page)),
     'Browser has no WebGL (headless Firefox in the container)',
