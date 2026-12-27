@@ -1,6 +1,7 @@
 import { Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import type { ActionState, Point } from '../../core/actions';
 import {
+  canStand,
   doorNear,
   layoutPark,
   moveWalker,
@@ -10,12 +11,22 @@ import { moveToWorld } from '../../core/iso';
 import type { Room, RoomContext, RoomModule } from '../../core/room';
 import { FLOWER_SEED, HOUSES, PARK } from './config';
 import { createGhost } from './ghost';
-import { hidingHouses } from '../../core/occlusion';
-import { buildPark, disposeTree, setHouseOpacity } from './scene';
+import { hidingHouses, hidingTrees } from '../../core/occlusion';
+import {
+  buildPark,
+  createShadow,
+  disposeTree,
+  setHouseOpacity,
+  setTreeOpacity,
+  SHADOW_Y,
+} from './scene';
 
 const SPEED = 4; // world units per second
 const REACHED = 0.05;
-const FADE_OPACITY = 0.3; // a house that hides the ghost
+const FADE_OPACITY = 0.3; // a house or tree that hides the ghost
+const HOVER = 0.2; // the ghost floats above its shadow
+const BOB = 0.04;
+const PARK_EDGE_MARGIN = 1.4; // bush ring (0.3) plus the bush radius, plus a little
 const FADE_SPEED = 5; // opacity change per second
 const TURN = 14; // how fast the ghost turns to its walking direction
 
@@ -25,18 +36,21 @@ function createVorraum(): Room {
   let garden: Group | null = null;
   let ghost: Group | null = null;
   let marker: Mesh | null = null;
+  let shadow: Mesh | null = null;
   let pos: Point = layout.start;
   let heading = layout.gate.rotationY;
   let target: Point | null = null;
   let nearHouse: number | null = null;
   let time = 0;
   const opacity = layout.houses.map(() => 1);
+  const treeOpacity = layout.trees.map(() => 1);
 
   return {
     mount(context) {
       ctx = context;
       pos = layout.start;
       opacity.fill(1);
+      treeOpacity.fill(1);
       heading = layout.gate.rotationY;
       garden = buildPark(layout);
       ghost = createGhost();
@@ -46,14 +60,16 @@ function createVorraum(): Room {
       );
       marker.position.y = 0.06;
       marker.visible = false;
-      context.scene.add(garden, ghost, marker);
+      shadow = createShadow();
+      context.scene.add(garden, ghost, shadow, marker);
       ghost.position.set(pos.x, 0, pos.z);
       ghost.rotation.y = heading;
+      context.setCameraBounds(layout.plan.radius + PARK_EDGE_MARGIN);
       context.setCameraFocus(pos, true);
     },
 
     update(dt, actions: ActionState) {
-      if (!ctx || !ghost || !marker) return;
+      if (!ctx || !ghost || !marker || !shadow) return;
       time += dt;
       const step = SPEED * dt;
       const dir = moveToWorld(actions.move);
@@ -98,7 +114,8 @@ function createVorraum(): Room {
         pos = next;
       }
 
-      ghost.position.set(pos.x, 0.05 + 0.04 * Math.sin(time * 4), pos.z);
+      ghost.position.set(pos.x, HOVER + BOB * Math.sin(time * 4), pos.z);
+      shadow.position.set(pos.x, SHADOW_Y, pos.z);
       ghost.rotation.y = heading;
       marker.visible = target !== null;
       if (target) marker.position.set(target.x, 0.06, target.z);
@@ -111,28 +128,34 @@ function createVorraum(): Room {
         const titleKey = house ? HOUSES[house.index]?.titleKey : undefined;
         ctx.setNotice(titleKey ? [titleKey, 'vorraum.doorClosed'] : null);
       }
-      // Houses between the camera and the ghost fade out, then fade back in.
-      const hiding = hidingHouses(layout.houses, pos);
-      opacity.forEach((o, i) => {
-        const goal = hiding.includes(i) ? FADE_OPACITY : 1;
-        const next =
-          o +
-          Math.sign(goal - o) * Math.min(Math.abs(goal - o), FADE_SPEED * dt);
-        if (next === o || !garden) return;
-        opacity[i] = next;
-        setHouseOpacity(garden, i, next);
-      });
+      // Houses and trees between the camera and the ghost fade out, then fade back in.
+      const fade = (
+        levels: number[],
+        hiding: readonly number[],
+        apply: (root: Group, i: number, o: number) => void,
+      ) =>
+        levels.forEach((o, i) => {
+          const goal = hiding.includes(i) ? FADE_OPACITY : 1;
+          const next =
+            o +
+            Math.sign(goal - o) * Math.min(Math.abs(goal - o), FADE_SPEED * dt);
+          if (next === o || !garden) return;
+          levels[i] = next;
+          apply(garden, i, next);
+        });
+      fade(opacity, hidingHouses(layout.houses, pos), setHouseOpacity);
+      fade(treeOpacity, hidingTrees(layout.trees, pos), setTreeOpacity);
       ctx.setCameraFocus(pos);
     },
 
     unmount() {
-      for (const o of [garden, ghost, marker]) {
+      for (const o of [garden, ghost, shadow, marker]) {
         if (!o) continue;
         o.removeFromParent();
         disposeTree(o);
       }
       ctx?.setNotice(null);
-      garden = ghost = marker = null;
+      garden = ghost = shadow = marker = null;
       ctx = null;
       target = null;
       nearHouse = null;
@@ -144,6 +167,18 @@ function createVorraum(): Room {
         target,
         nearHouse,
         houseOpacity: [...opacity],
+        treeOpacity: [...treeOpacity],
+        trees: layout.trees.map((t) => ({ x: t.x, z: t.z })),
+        /** Standing spots behind a tree, seen from the camera (for tests). */
+        treeHideSpots: layout.trees.flatMap((t) => {
+          const p = { x: t.x - 1.3, z: t.z - 1.3 };
+          return canStand(layout, p) && hidingTrees(layout.trees, p).length > 0
+            ? [p]
+            : [];
+        }),
+        shadow: shadow
+          ? { x: shadow.position.x, y: shadow.position.y, z: shadow.position.z }
+          : null,
         houses: layout.houses.map((h) => ({
           title: h.titleKey,
           door: h.door,

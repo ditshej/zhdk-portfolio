@@ -17,4 +17,5 @@ export const de = {
   'vorraum.doorClosed': 'Bald geöffnet',
   'hud.hint':
     'Bewegen: WASD oder Pfeiltasten · Tippen/Klicken auf den Boden: Ziel',
+  'hud.hintTouch': 'Tippe auf den Boden, um zu laufen',
 } satisfies Record<string, string>;

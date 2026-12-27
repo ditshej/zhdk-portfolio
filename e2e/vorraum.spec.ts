@@ -7,6 +7,14 @@ type State = {
   target: Pt | null;
   nearHouse: number | null;
   houseOpacity: number[];
+  treeOpacity: number[];
+  treeHideSpots: Pt[];
+  shadow: { x: number; y: number; z: number };
+  camera: {
+    focus: Pt;
+    view: { width: number; height: number };
+    overhang: number;
+  };
   houses: { title: string; door: Pt; approach: Pt }[];
   entrance: { gate: Pt; start: Pt };
   routes: Pt[][];
@@ -234,4 +242,127 @@ test('a house that hides the ghost turns transparent and solid again', async ({
       timeout: 15_000,
     })
     .toBe(1);
+});
+
+test('the camera shows at most a narrow edge outside the park, at the start and while walking', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(
+    !(await hasWebGL(page)),
+    'Browser has no WebGL (headless Firefox in the container)',
+  );
+  await page.goto('/');
+  const s = await state(page);
+  expect(s.camera.overhang).toBeLessThanOrEqual(0.1);
+  // The ghost is on screen at the start.
+  const at = await page.evaluate(
+    ([x, z]) => window.__game?.project(x as number, z as number),
+    [s.ghost.x, s.ghost.z],
+  );
+  const size = page.viewportSize();
+  if (!at || !size) throw new Error('no projection');
+  expect(at.x).toBeGreaterThan(0);
+  expect(at.x).toBeLessThan(size.width);
+  expect(at.y).toBeGreaterThan(0);
+  expect(at.y).toBeLessThan(size.height);
+  // Walk along the main path; the view stays inside the limit.
+  const route = s.routes[1] ?? [];
+  for (const p of route.slice(1)) {
+    const at = await page.evaluate(
+      ([x, z]) => window.__game?.project(x as number, z as number),
+      [p.x, p.z],
+    );
+    if (!at) throw new Error('no projection');
+    if (isMobile) await page.touchscreen.tap(at.x, at.y);
+    else await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(600);
+    expect((await state(page)).camera.overhang).toBeLessThanOrEqual(0.1);
+  }
+});
+
+test('a tree that hides the ghost turns transparent and solid again', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(
+    !(await hasWebGL(page)),
+    'Browser has no WebGL (headless Firefox in the container)',
+  );
+  await page.goto('/');
+  const s = await state(page);
+  expect(s.treeOpacity.every((o) => o === 1)).toBe(true);
+  const spot = [...s.treeHideSpots].sort(
+    (a, b) => dist(a, s.ghost) - dist(b, s.ghost),
+  )[0];
+  if (!spot) throw new Error('no spot behind a tree');
+  const click = async (p: Pt) => {
+    const at = await page.evaluate(
+      ([x, z]) => window.__game?.project(x as number, z as number),
+      [p.x, p.z],
+    );
+    if (!at) throw new Error('no projection');
+    if (isMobile) await page.touchscreen.tap(at.x, at.y);
+    else await page.mouse.click(at.x, at.y);
+  };
+  await click(spot);
+  await expect
+    .poll(async () => Math.min(...(await state(page)).treeOpacity), {
+      timeout: 30_000,
+    })
+    .toBeLessThan(1);
+  await click(s.entrance.start);
+  await expect
+    .poll(async () => Math.min(...(await state(page)).treeOpacity), {
+      timeout: 30_000,
+    })
+    .toBe(1);
+});
+
+test('the shadow follows the ghost at a fixed height', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(
+    !(await hasWebGL(page)),
+    'Browser has no WebGL (headless Firefox in the container)',
+  );
+  await page.goto('/');
+  const s = await state(page);
+  expect(dist(s.shadow, s.ghost)).toBeLessThan(0.01);
+  const to = s.routes[0]?.[2];
+  if (!to) throw new Error('no route');
+  const at = await page.evaluate(
+    ([x, z]) => window.__game?.project(x as number, z as number),
+    [to.x, to.z],
+  );
+  if (!at) throw new Error('no projection');
+  if (isMobile) await page.touchscreen.tap(at.x, at.y);
+  else await page.mouse.click(at.x, at.y);
+  await expect
+    .poll(async () => dist((await state(page)).ghost, s.ghost), {
+      timeout: 15_000,
+    })
+    .toBeGreaterThan(1);
+  const moved = await state(page);
+  expect(dist(moved.shadow, moved.ghost)).toBeLessThan(0.5);
+  await page.waitForTimeout(1500);
+  const later = await state(page);
+  expect(dist(later.shadow, later.ghost)).toBeLessThan(0.05);
+  expect(later.shadow.y).toBe(s.shadow.y);
+});
+
+test('the hint shows only the tap text on touch devices and the keys on desktop', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/');
+  const hint = page.locator('.hint');
+  if (isMobile) {
+    await expect(hint).toHaveText('Tippe auf den Boden, um zu laufen');
+    const box = await hint.boundingBox();
+    expect(box?.height ?? 99).toBeLessThan(40); // one line
+  } else {
+    await expect(hint).toContainText('WASD');
+  }
 });

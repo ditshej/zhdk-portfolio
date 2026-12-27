@@ -1,9 +1,13 @@
 import type { Point } from './actions';
-import { toLocal, type House } from './garden';
+import { toLocal, type House, type Tree } from './garden';
 
 /** Direction from the focus point to the isometric camera (see `placeCamera`). */
 export const CAMERA_OFFSET = { x: 10, y: 10, z: 10 } as const;
 export const HOUSE_HEIGHT = 2.8;
+/** The crown of a tree: height range and radius (round crown 1.1, cone 1.0 at the base). */
+export const CROWN_BOTTOM = 0.9;
+export const CROWN_TOP = 3.4;
+export const CROWN_RADIUS = 1.1;
 
 /**
  * True when the house stands between the camera and a visitor at `p`.
@@ -52,4 +56,38 @@ export function houseHidesPoint(
 /** Indices of the houses that hide the visitor. */
 export function hidingHouses(houses: readonly House[], p: Point): number[] {
   return houses.filter((h) => houseHidesPoint(h, p)).map((h) => h.index);
+}
+
+/**
+ * True when the crown of the tree stands between the camera and a visitor at `p`.
+ * The line of sight rises along `CAMERA_OFFSET`; the crown is a vertical
+ * cylinder (the thin trunk hides nobody). `margin` widens it by the visitor's size.
+ */
+export function treeHidesPoint(
+  tree: Tree,
+  p: Point,
+  height = 0.6,
+  margin = 0.35,
+): boolean {
+  // Along the ray (t = height gained) the horizontal position moves by (k t, k t).
+  const t0 = Math.max(0, CROWN_BOTTOM - height);
+  const t1 = CROWN_TOP - height;
+  if (t1 < t0) return false;
+  const k = CAMERA_OFFSET.x / CAMERA_OFFSET.y;
+  const dx = tree.x - p.x;
+  const dz = tree.z - p.z;
+  // Closest approach of the ray to the tree axis, kept inside the crown's height range.
+  const tBest = Math.min(Math.max((dx + dz) / 2 / k, t0), t1);
+  const hx = dx - tBest * k;
+  const hz = dz - tBest * k;
+  return Math.hypot(hx, hz) < CROWN_RADIUS + margin;
+}
+
+/** Indices (in `trees`) of the trees that hide the visitor. */
+export function hidingTrees(trees: readonly Tree[], p: Point): number[] {
+  const out: number[] = [];
+  trees.forEach((t, i) => {
+    if (treeHidesPoint(t, p)) out.push(i);
+  });
+  return out;
 }
