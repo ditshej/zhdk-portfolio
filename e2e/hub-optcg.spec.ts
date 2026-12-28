@@ -18,6 +18,8 @@ type State = {
     textKey: string;
   }[];
   dialog: { key: string; text: string } | null;
+  card: { id: string; title: string; link: string | null } | null;
+  spots: { id: string; tile: { c: number; r: number }; color: string }[];
 };
 
 const hasWebGL = (page: Page) =>
@@ -510,5 +512,210 @@ test.describe('people and the text box', () => {
     await page.screenshot({
       path: `${process.env['SHOTS_DIR']}/hub-middle-${testInfo.project.name}.png`,
     });
+  });
+});
+
+test.describe('coloured spots, text box and card', () => {
+  test.beforeEach(async ({ page }) => {
+    test.skip(
+      !(await hasWebGL(page)),
+      'Browser has no WebGL (headless Firefox in the container)',
+    );
+  });
+
+  /** Where to stand and which key turns the figure to the spot. */
+  const SPOTS = [
+    {
+      id: 'board',
+      at: { x: 3.5, z: 1.5 },
+      key: 'w',
+      en: 'Project',
+      de: 'Projekt',
+    },
+    {
+      id: 'terminal',
+      at: { x: 12.5, z: 3.5 },
+      key: 'w',
+      en: 'Features',
+      de: 'Funktionen',
+    },
+    {
+      id: 'chest',
+      at: { x: 9.5, z: 9.5 },
+      key: 's',
+      en: 'Live link',
+      de: 'Live-Link',
+    },
+  ] as const;
+  const FACING = { w: 'up', s: 'down' } as const;
+
+  const faceSpot = async (page: Page, spot: (typeof SPOTS)[number]) => {
+    await page.goto('/#/hub-optcg');
+    await fast(page, 4);
+    await teleport(page, spot.at);
+    await page.keyboard.down(spot.key);
+    await expect
+      .poll(async () => (await state(page)).facing)
+      .toBe(FACING[spot.key]);
+    await page.keyboard.up(spot.key);
+  };
+
+  test('each spot shows the text box, then the card; Escape closes the card; the blue card links to hub.optcg.ch', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'keyboard test');
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    const box = page.getByTestId('textbox');
+    const card = page.getByTestId('card');
+    for (const spot of SPOTS) {
+      await faceSpot(page, spot);
+      await page.keyboard.press('e');
+      await expect(box).toBeVisible();
+      await expect(card).toBeHidden();
+      expect((await state(page)).dialog?.key).toBe(`hub.spot.${spot.id}.say`);
+      await page.keyboard.press('e');
+      await expect(box).toBeHidden();
+      await expect(card).toBeVisible();
+      await expect(page.getByTestId('card-title')).toHaveText(spot.en);
+      expect((await state(page)).card?.id).toBe(spot.id);
+      const link = page.getByTestId('card-link');
+      if (spot.id === 'chest') {
+        await expect(link).toBeVisible();
+        await expect(link).toHaveAttribute('href', 'https://hub.optcg.ch');
+        await expect(link).toHaveAttribute('target', '_blank');
+        await expect(link).toHaveAttribute('rel', 'noopener');
+      } else await expect(link).toBeHidden();
+      await page.keyboard.press('Escape');
+      await expect(card).toBeHidden();
+      expect((await state(page)).card).toBeNull();
+      await expect(page).toHaveURL(/#\/hub-optcg$/);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test('while the box or the card is open WASD does not move the figure', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'keyboard test');
+    const spot = SPOTS[2];
+    await faceSpot(page, spot);
+    const before = (await state(page)).ghost;
+    await page.keyboard.press('e');
+    const stage = async (shown: 'textbox' | 'card') => {
+      await expect(page.getByTestId(shown)).toBeVisible();
+      for (const key of ['d', 'a', 'w']) {
+        await page.keyboard.down(key);
+        await frames(page, 10);
+        await page.keyboard.up(key);
+      }
+      expect(dist((await state(page)).ghost, before)).toBeLessThan(1e-6);
+    };
+    await stage('textbox');
+    await page.keyboard.press('Enter');
+    await stage('card');
+    await page.keyboard.press('c');
+    await expect(page.getByTestId('card')).toBeHidden();
+    await page.keyboard.down('a');
+    await expect
+      .poll(async () => dist((await state(page)).ghost, before))
+      .toBeGreaterThan(0.5);
+    await page.keyboard.up('a');
+  });
+
+  test('switching the language changes the text box and the card', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'keyboard test');
+    await faceSpot(page, SPOTS[2]);
+    // The card backdrop covers the menu, so click the language buttons by script.
+    const locale = (l: 'de' | 'en') =>
+      page.evaluate((v) => {
+        document.querySelector<HTMLElement>(`[data-locale="${v}"]`)?.click();
+      }, l);
+    await page.keyboard.press('e');
+    const box = page.getByTestId('textbox');
+    await expect(box).toHaveText('A chest. A glowing link lies inside.');
+    await locale('de');
+    await expect(box).toHaveText(
+      'Eine Truhe. Drin liegt ein leuchtender Link.',
+    );
+    await page.keyboard.press('e');
+    const title = page.getByTestId('card-title');
+    await expect(title).toHaveText('Live-Link');
+    await expect(page.getByTestId('card-text')).toHaveText(
+      'Das Projekt ist online. Öffne es in einem neuen Tab.',
+    );
+    await locale('en');
+    await expect(title).toHaveText('Live link');
+    await expect(page.getByTestId('card-text')).toHaveText(
+      'The project is online. Open it in a new tab.',
+    );
+  });
+
+  test('a tap on the chest walks there; the box goes on to the card on a tap; a tap next to the card or on the button closes it', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto('/#/hub-optcg');
+    await fast(page, 8);
+    await teleport(page, { x: 7.5, z: 8.5 });
+    const chest = (await state(page)).spots.find((s) => s.id === 'chest');
+    if (!chest) throw new Error('no chest');
+    const at = await page.evaluate(
+      ([x, z]) => window.__game?.project(x as number, z as number),
+      [chest.tile.c + 0.5, chest.tile.r + 0.5],
+    );
+    if (!at) throw new Error('no projection');
+    const tap = async (x: number, y: number) =>
+      isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+    await tap(at.x, at.y);
+    const box = page.getByTestId('textbox');
+    await expect(box).toBeVisible({ timeout: 15_000 });
+    expect((await state(page)).dialog?.key).toBe('hub.spot.chest.say');
+    if (isMobile) await box.tap();
+    else await box.click();
+    const card = page.getByTestId('card');
+    await expect(card).toBeVisible();
+    // A tap next to the card (the backdrop corner) closes it.
+    await tap(3, 3);
+    await expect(card).toBeHidden();
+    // Open again, close by the button.
+    await page.evaluate(() => undefined);
+    const ghost = (await state(page)).ghost;
+    expect(
+      dist(ghost, { x: chest.tile.c + 0.5, z: chest.tile.r + 0.5 }),
+    ).toBeLessThan(1.2);
+    await page.keyboard.press('e');
+    await expect(box).toBeVisible();
+    await page.keyboard.press('e');
+    await expect(card).toBeVisible();
+    const close = page.getByTestId('card-close');
+    if (isMobile) await close.tap();
+    else await close.click();
+    await expect(card).toBeHidden();
+  });
+
+  test('screenshots: the three cards', async ({ page }, testInfo) => {
+    test.skip(!process.env['SHOTS_DIR'], 'screenshots only');
+    for (const spot of SPOTS) {
+      await faceSpot(page, spot);
+      await page.keyboard.press('e');
+      await page.waitForTimeout(300); // screenshots only: let the scene render
+      if (spot.id === 'chest')
+        await page.screenshot({
+          path: `${process.env['SHOTS_DIR']}/hub-spot-box-${testInfo.project.name}.png`,
+        });
+      await page.keyboard.press('e');
+      await page.waitForTimeout(300);
+      await page.screenshot({
+        path: `${process.env['SHOTS_DIR']}/hub-card-${spot.id}-${testInfo.project.name}.png`,
+      });
+      await page.keyboard.press('Escape');
+    }
   });
 });

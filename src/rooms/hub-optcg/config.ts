@@ -73,15 +73,72 @@ export const HUB_PEOPLE: readonly Person[] = [
   },
 ];
 
-/** Things on the top wall: wanted posters (paper) and the ship's wheel, by column. */
-export const HUB_WALL: readonly { kind: 'poster' | 'wheel'; c: number }[] = [
-  { kind: 'poster', c: 3 },
+/**
+ * Things on the top wall: wanted posters (paper), the ship's wheel and the
+ * red board (a spot), by column.
+ */
+export const HUB_WALL: readonly {
+  kind: 'poster' | 'wheel' | 'board';
+  c: number;
+}[] = [
+  { kind: 'board', c: 3 },
   { kind: 'poster', c: 5 },
   { kind: 'wheel', c: 7 },
   { kind: 'poster', c: 11 },
 ];
 
+/** A coloured spot: a sentence in the text box first, then a large card. */
+export interface Spot extends Talker {
+  /** The one colour of the spot (CSS). */
+  color: string;
+  tile: Tile;
+  say: TranslationKey;
+  title: TranslationKey;
+  text: TranslationKey;
+  /** The card links to the live project (new tab). */
+  link?: string;
+}
+
+export const SPOT_COLORS = {
+  red: '#d8452e',
+  yellow: '#f2c230',
+  blue: '#2f6fd8',
+} as const;
+
+/** Red board on the top wall (stand below it), yellow terminal next to the counter, blue chest by the exit. */
+export const HUB_SPOTS: readonly Spot[] = [
+  {
+    id: 'board',
+    color: SPOT_COLORS.red,
+    tile: { c: 3, r: 0 },
+    tiles: [{ c: 3, r: 0 }],
+    say: 'hub.spot.board.say',
+    title: 'hub.spot.board.title',
+    text: 'hub.spot.board.text',
+  },
+  {
+    id: 'terminal',
+    color: SPOT_COLORS.yellow,
+    tile: { c: 12, r: 2 },
+    tiles: [{ c: 12, r: 2 }],
+    say: 'hub.spot.terminal.say',
+    title: 'hub.spot.terminal.title',
+    text: 'hub.spot.terminal.text',
+  },
+  {
+    id: 'chest',
+    color: SPOT_COLORS.blue,
+    tile: { c: 9, r: 10 },
+    tiles: [{ c: 9, r: 10 }],
+    say: 'hub.spot.chest.say',
+    title: 'hub.spot.chest.title',
+    text: 'hub.spot.chest.text',
+    link: 'https://hub.optcg.ch',
+  },
+];
+
 const furniture = (): Tile[] => [
+  ...HUB_SPOTS.map((s) => s.tile).filter((t) => t.r > 0), // the board is in the wall
   ...HUB_TABLES.flatMap((t) => [t, { c: t.c + 1, r: t.r }]),
   ...HUB_BARRELS,
   ...HUB_COUNTER,
