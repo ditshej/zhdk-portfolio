@@ -549,8 +549,8 @@ async function pickProject(page: Page, house: number) {
   await page.locator(`[data-pick="house:${house}"]`).click();
 }
 
-// Houses 1, 2 and 5 (index 0, 1 and 4) open a room; see leviathan, hub-optcg and creativity specs.
-for (const house of [2, 3]) {
+// Houses 1, 2, 3 and 5 (index 0, 1, 2, 4) open a room; see leviathan, hub-optcg, reset and creativity specs.
+for (const house of [3]) {
   test(`picking house ${house + 1} in the Projects list walks the ghost along the paths to its door`, async ({
     page,
   }) => {
@@ -763,7 +763,7 @@ test('the Projects overlay: pick a house, the ghost walks to its door; Escape an
   await expect(panel.locator('[data-pick]')).toHaveText([
     'Leviathan',
     'Projekt 2',
-    'Projekt 3',
+    'Reset',
     'Projekt 4',
     'Projekt 5',
   ]);

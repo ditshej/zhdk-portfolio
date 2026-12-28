@@ -68,16 +68,16 @@ test.describe('door of house no. 2', () => {
     expect(s.houses.map((h) => h.targetRoom)).toEqual([
       'leviathan',
       'hub-optcg',
-      null,
+      'reset',
       null,
       'creativity',
     ]);
-    // Door no. 3: the hint says "Opening soon" and the room stays.
-    const closed = s.houses[2];
+    // Door no. 1: the hint says "Opening soon" and the room stays.
+    const closed = s.houses[0];
     if (!closed) throw new Error('no house');
     await teleport(page, atDoor(closed));
     await expect(page.getByTestId('door-hint')).toHaveText(
-      'Project 3 – Opening soon',
+      'Project 1 – Opening soon',
     );
     expect((await state(page)).room).toBe('entrance');
     await expect(page).toHaveURL(/#\/entrance$/);
