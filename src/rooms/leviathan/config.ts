@@ -39,7 +39,13 @@ export const ROCKS: readonly Obstacle[] = [
   o(14, 16, 1.2),
 ];
 
+/** Radius of a tree crown (the walker only bumps into the trunk, the camera must also avoid the crown). */
+export const CROWN_RADIUS = 1.1;
+
 export const OBSTACLES: readonly Obstacle[] = [...TREES, ...ROCKS];
 
 /** The hut is not a wall for the walker (its door is the way out), but the camera must not look into it. */
-export const CAMERA_ONLY: readonly Obstacle[] = [{ ...HUT, r: 2.2 }];
+export const CAMERA_ONLY: readonly Obstacle[] = [
+  { ...HUT, r: 2.2 },
+  ...TREES.map((t) => ({ ...t, r: CROWN_RADIUS })),
+];

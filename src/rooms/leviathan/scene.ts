@@ -13,7 +13,7 @@ import {
 } from 'three';
 import type { Obstacle } from '../../core/leviathan';
 import { BEACH_HALF, ROOM_RADIUS } from '../../core/leviathan';
-import { HUT, ROCKS, TREES } from './config';
+import { CROWN_RADIUS, HUT, ROCKS, TREES } from './config';
 import { COLORS, SUNNY } from './palette';
 
 const mat = (color: number) => new MeshLambertMaterial({ color });
@@ -70,7 +70,7 @@ function tree(o: Obstacle, i: number): Group {
   );
   trunk.position.y = 0.8;
   const crown = new Mesh(
-    new SphereGeometry(1.1, 12, 10),
+    new SphereGeometry(CROWN_RADIUS, 12, 10),
     mat(i % 2 ? COLORS.leaf : COLORS.leaf2),
   );
   crown.position.y = 2.3;

@@ -127,11 +127,10 @@ export function stepFigure(
 /** Where the chase camera sits and looks, relative to the walker. */
 export const CHASE = {
   distance: 6.5,
-  height: 3.4,
-  lowHeight: 1.3,
+  /** Above the tree crowns (top at 3.4), so a camera close to the walker is never inside one. */
+  height: 3.5,
   lookAhead: 2.5,
   lookHeight: 1,
-  minDistance: 1.4,
   margin: 0.3,
   /** Turn rate of the camera towards the walker's heading (per second). */
   headingRate: 5,
@@ -152,7 +151,7 @@ export interface ChasePose {
   target: readonly [number, number, number];
 }
 
-/** Free distance behind the walker (looking along `heading`) up to `wanted`; obstacles shorten it. */
+/** Free distance behind the walker (looking along `heading`) up to `wanted`; obstacles shorten it, down to 0 (camera straight above the walker). */
 export function clearDistance(
   from: Point,
   heading: number,
@@ -167,6 +166,8 @@ export function clearDistance(
     const ox = o.x - from.x;
     const oz = o.z - from.z;
     const r = o.r + CHASE.margin;
+    // The walker stands under this obstacle (e.g. a crown): the camera is above it, so it cannot block.
+    if (Math.hypot(ox, oz) < o.r) continue;
     const along = ox * bx + oz * bz;
     if (along <= 0) continue;
     const off = Math.abs(ox * bz - oz * bx);
@@ -174,7 +175,7 @@ export function clearDistance(
     const hit = along - Math.sqrt(r * r - off * off);
     free = Math.min(free, Math.max(0, hit));
   }
-  return Math.max(CHASE.minDistance, free);
+  return free;
 }
 
 /** Camera exactly behind the walker (no lag), at the given distance. */
@@ -202,13 +203,11 @@ export function stepChase(
 /** Camera position and look-at point from the walker and the smoothed state. */
 export function chasePose(f: Figure, state: ChaseState): ChasePose {
   const back = forward(state.heading);
-  const share = Math.min(1, state.distance / CHASE.distance);
-  const height = CHASE.lowHeight + (CHASE.height - CHASE.lowHeight) * share;
   const ahead = forward(f.heading);
   return {
     position: [
       f.x - back.x * state.distance,
-      height,
+      CHASE.height,
       f.z - back.z * state.distance,
     ],
     target: [

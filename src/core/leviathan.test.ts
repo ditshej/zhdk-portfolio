@@ -128,7 +128,7 @@ describe('chase camera', () => {
     expect(clearDistance(f, 0, [])).toBe(CHASE.distance);
     const near = clearDistance(f, 0, [tree]);
     expect(near).toBeLessThan(CHASE.distance);
-    expect(near).toBeGreaterThanOrEqual(CHASE.minDistance);
+    expect(near).toBeGreaterThanOrEqual(0);
     // An obstacle beside the line or in front does not count.
     expect(clearDistance(f, 0, [{ x: 4, z: -3, r: 0.5 }])).toBe(CHASE.distance);
     expect(clearDistance(f, 0, [{ x: 0, z: 3, r: 0.5 }])).toBe(CHASE.distance);
@@ -139,11 +139,20 @@ describe('chase camera', () => {
     expect(Math.abs(pose.position[2])).toBeLessThan(3);
   });
 
-  it('never gets closer than the minimum, even inside an obstacle', () => {
+  it('keeps the settled camera out of every obstacle, also close to a tree', () => {
+    // Walker 0.95 in front of a tree (crown radius 1.1), looking away from it.
+    const tree: Obstacle = { x: 0, z: 0.95, r: 1.1 };
     const f: Figure = { x: 0, z: 0, heading: 0 };
-    expect(clearDistance(f, 0, [{ x: 0, z: -0.5, r: 1 }])).toBe(
-      CHASE.minDistance,
-    );
+    const obstacles = [tree, { x: 3, z: -4, r: 1.5 }];
+    let s = chaseState(f);
+    for (let i = 0; i < 300; i++) s = stepChase(s, f, obstacles, 1 / 60);
+    const [x, y, z] = chasePose(f, s).position;
+    // Above the crown (top at 3.4) or outside of its circle.
+    const outside = obstacles.every((o) => Math.hypot(x - o.x, z - o.z) >= o.r);
+    expect(outside || y > 3.4).toBe(true);
+    // A trunk-sized obstacle right behind the walker pulls the camera in to the walker.
+    const behind: Obstacle = { x: 0, z: -1.2, r: 0.5 };
+    expect(clearDistance(f, 0, [behind])).toBeLessThan(1);
   });
 
   it('follows without jumps while the walker runs and turns', () => {

@@ -141,7 +141,7 @@ test.describe('leviathan room', () => {
       };
       // Scale 0.5 turns about 0.95 rad/s: at most 0.1 rad per frame.
       while (off() > 0.1) await new Promise((r) => requestAnimationFrame(r));
-      // Freeze the game until the key is released: no more turning.
+      // Slow the game to the minimum (the time scale is clamped to 0.1) until the key is released: no more turning.
       game.setTimeScale(0);
     });
     await page.keyboard.up('KeyA');
