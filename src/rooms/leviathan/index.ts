@@ -1,4 +1,11 @@
-import { Fog, Group } from 'three';
+import {
+  CylinderGeometry,
+  Fog,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  SphereGeometry,
+} from 'three';
 import type { ActionState, Point } from '../../core/actions';
 import {
   CHASE,
@@ -8,13 +15,15 @@ import {
   isSea,
   keepInside,
   moodAt,
+  spotNear,
   stepChase,
   stepFigure,
   terrainAt,
   type ChaseState,
   type Figure,
 } from '../../core/leviathan';
-import type { Room, RoomContext, RoomModule } from '../../core/room';
+import type { CardView, Room, RoomContext, RoomModule } from '../../core/room';
+import type { TranslationKey } from '../../i18n/types';
 import { createGhost } from '../entrance/ghost';
 import { disposeTree } from '../entrance/scene';
 import {
@@ -23,8 +32,10 @@ import {
   HUT_DOOR,
   HUT_DOOR_RADIUS,
   OBSTACLES,
+  SPOTS,
   START,
   START_HEADING,
+  type LeviathanSpot,
 } from './config';
 import { createCaptainHat } from './hat';
 import { COLORS, lerpColor, lookAt } from './palette';
@@ -42,6 +53,24 @@ const CAMERA_OBSTACLES = [...OBSTACLES, ...CAMERA_ONLY];
 const BOAT_LIFT = 0.28;
 const FOV = 62;
 
+/** A glowing pillar with a ball on top: marks a spot. The sea one bobs with the waves. */
+function createSpotMarker(spot: LeviathanSpot): Group {
+  const g = new Group();
+  const mat = new MeshBasicMaterial({
+    color: spot.color,
+    transparent: true,
+    opacity: 0.7,
+  });
+  const pillar = new Mesh(new CylinderGeometry(0.12, 0.12, 2.2, 10), mat);
+  pillar.position.y = 1.1;
+  const ball = new Mesh(new SphereGeometry(0.4, 14, 10), mat);
+  ball.position.y = 2.5;
+  g.add(pillar, ball);
+  g.position.set(spot.x, 0, spot.z);
+  g.userData['spot'] = spot.id;
+  return g;
+}
+
 function createLeviathan(): Room {
   let ctx: RoomContext | null = null;
   let root: Group | null = null;
@@ -55,6 +84,25 @@ function createLeviathan(): Room {
   let leaving = false;
   let mood = 0;
   let fog: Fog | null = null;
+  let markers: Group[] = [];
+  /** The spot whose card is open (null: closed). */
+  let cardSpot: LeviathanSpot | null = null;
+  let stopLocale: (() => void) | null = null;
+
+  const cardView = (spot: LeviathanSpot, c: RoomContext): CardView => ({
+    color: spot.color,
+    title: c.text(`leviathan.spot.${spot.id}.title` as TranslationKey),
+    text: c.text(`leviathan.spot.${spot.id}.text` as TranslationKey),
+    closeLabel: c.text('leviathan.card.close'),
+  });
+  const openCard = (spot: LeviathanSpot): void => {
+    cardSpot = spot;
+    if (ctx) ctx.setCard(cardView(spot, ctx));
+  };
+  const closeCard = (): void => {
+    cardSpot = null;
+    ctx?.setCard(null);
+  };
 
   const publishCamera = (): void => {
     if (!ctx) return;
@@ -123,7 +171,12 @@ function createLeviathan(): Room {
       ghost.add(createCaptainHat());
       boat = createBoat();
       boat.visible = false;
-      root.add(world.group, createRim(), boat, ghost);
+      markers = SPOTS.map(createSpotMarker);
+      root.add(world.group, createRim(), boat, ghost, ...markers);
+      cardSpot = null;
+      stopLocale = context.onLocale(() => {
+        if (cardSpot) context.setCard(cardView(cardSpot, context));
+      });
       context.scene.add(root);
       applyLook();
       place();
@@ -135,7 +188,15 @@ function createLeviathan(): Room {
       time += dt;
       // Only the buttons and keys move the walker here: no tapping on the ground.
       if (actions.target) ctx.clearTarget();
-      if (!leaving) {
+      // While the card is open the walker stands still; C/Escape closes it.
+      if (cardSpot) {
+        if (actions.cancel) closeCard();
+        moving = false;
+      } else if (!leaving) {
+        if (actions.interact) {
+          const near = spotNear(SPOTS, figure);
+          if (near) openCard(near);
+        }
         figure = stepFigure(figure, actions.move, dt, OBSTACLES);
         moving = actions.move.y !== 0;
         if (
@@ -145,6 +206,12 @@ function createLeviathan(): Room {
           leaving = true;
           ctx.goTo(EXIT_ROOM);
         }
+      }
+      for (const m of markers) {
+        const spot = SPOTS.find((sp) => sp.id === m.userData['spot']);
+        if (spot && isSea(spot))
+          m.position.y =
+            0.1 + waveHeight(spot.x, spot.z, time, lookAt(mood).amp);
       }
       chase = stepChase(chase, figure, CAMERA_OBSTACLES, dt);
       // Smooth mood so the weather does not flicker at the beach.
@@ -169,7 +236,12 @@ function createLeviathan(): Room {
       : {}),
 
     unmount() {
+      stopLocale?.();
+      stopLocale = null;
+      cardSpot = null;
+      markers = [];
       if (ctx) {
+        ctx.setCard(null);
         ctx.setBackground(null);
         ctx.scene.fog = null;
         ctx.setCameraPose(null);
@@ -195,6 +267,14 @@ function createLeviathan(): Room {
           position: pose.position,
           distance: chase.distance,
           full: CHASE.distance,
+        },
+        spots: SPOTS.map((p) => ({ id: p.id, x: p.x, z: p.z, reach: p.reach })),
+        near: spotNear(SPOTS, figure)?.id ?? null,
+        card: cardSpot && {
+          id: cardSpot.id,
+          title: ctx?.text(
+            `leviathan.spot.${cardSpot.id}.title` as TranslationKey,
+          ),
         },
         hut: { door: HUT_DOOR, radius: HUT_DOOR_RADIUS },
         bounds: ROOM_RADIUS,

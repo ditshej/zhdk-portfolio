@@ -83,4 +83,11 @@ export const en = {
   'room.leviathan.back': 'Back to the entrance garden',
   'leviathan.hint': 'Walk: W/S or ↑/↓ · Turn: A/D or ←/→',
   'leviathan.hintTouch': 'Buttons for walking and turning follow soon',
+  'leviathan.spot.island.title': 'Island stay',
+  'leviathan.spot.island.text':
+    'Placeholder: here the first act of the project will be told.',
+  'leviathan.spot.sea.title': 'High seas',
+  'leviathan.spot.sea.text':
+    'Placeholder: here the second act of the project will be told.',
+  'leviathan.card.close': 'Close',
 };

@@ -11,6 +11,9 @@ type State = {
   chase: { distance: number; full: number };
   hut: { door: Pt; radius: number };
   bounds: number;
+  spots: { id: string; x: number; z: number; reach: number }[];
+  near: string | null;
+  card: { id: string; title: string } | null;
   houses: { door: Pt; approach: Pt }[];
 };
 
@@ -170,6 +173,74 @@ test.describe('leviathan room', () => {
     const s = await state(page);
     expect(dist(s.ghost, (await firstHouse(page)).approach)).toBeLessThan(0.01);
     expect(s.hat).toBeFalsy();
+  });
+
+  test.describe('placeholder spots and card', () => {
+    const TITLES = { island: 'Island stay', sea: 'High seas' } as const;
+    const standAt = async (page: Page, id: keyof typeof TITLES) => {
+      const spot = (await state(page)).spots.find((p) => p.id === id);
+      if (!spot) throw new Error(`no spot ${id}`);
+      await teleport(page, { x: spot.x + 0.5, z: spot.z });
+      await expect.poll(async () => (await state(page)).near).toBe(id);
+    };
+
+    for (const id of ['island', 'sea'] as const)
+      for (const key of ['KeyE', 'Enter', 'Space'])
+        test(`${key} near ${id} opens the card`, async ({ page, isMobile }) => {
+          test.skip(isMobile, 'keyboard test');
+          await standAt(page, id);
+          await page.keyboard.press(key);
+          await expect(page.getByTestId('card')).toBeVisible();
+          await expect(page.getByTestId('card-title')).toHaveText(TITLES[id]);
+          expect((await state(page)).card?.id).toBe(id);
+        });
+
+    test('C, Escape, X and a tap next to the card close it', async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'keyboard test');
+      const card = page.getByTestId('card');
+      await standAt(page, 'island');
+      for (const close of [
+        () => page.keyboard.press('KeyC'),
+        () => page.keyboard.press('Escape'),
+        () => page.getByTestId('card-close').click(),
+        () => page.mouse.click(3, 3),
+      ]) {
+        await page.keyboard.press('KeyE');
+        await expect(card).toBeVisible();
+        await close();
+        await expect(card).toBeHidden();
+        expect((await state(page)).card).toBeNull();
+      }
+    });
+
+    test('far from the spots E does nothing', async ({ page, isMobile }) => {
+      test.skip(isMobile, 'keyboard test');
+      expect((await state(page)).near).toBeNull();
+      await page.keyboard.press('KeyE');
+      await hold(page, 'KeyD', 2);
+      await expect(page.getByTestId('card')).toBeHidden();
+      expect((await state(page)).card).toBeNull();
+    });
+
+    test('while the card is open W does not move the figure', async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'keyboard test');
+      await standAt(page, 'sea');
+      await page.keyboard.press('KeyE');
+      await expect(page.getByTestId('card')).toBeVisible();
+      const before = (await state(page)).ghost;
+      await hold(page, 'KeyW', 20);
+      expect(dist((await state(page)).ghost, before)).toBeLessThan(1e-6);
+      await page.keyboard.press('KeyC');
+      await expect(page.getByTestId('card')).toBeHidden();
+      await hold(page, 'KeyW', 20);
+      expect(dist((await state(page)).ghost, before)).toBeGreaterThan(0.3);
+    });
   });
 });
 
