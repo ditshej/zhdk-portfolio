@@ -441,6 +441,44 @@ test.describe('people and the text box', () => {
     }
   });
 
+  test('with the text box open the whole room stays visible (no dark block over the canvas)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'desktop compositing');
+    // Regression: Chromium painted a mirrored dark block over the upper room under the text box.
+    await openBox(page, { x: 10.5, z: 3.5 }, 'w');
+    await expect(page.getByTestId('textbox')).toBeVisible();
+    await frames(page, 10);
+    const png = (await page.screenshot()).toString('base64');
+    const bright = await page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext('2d');
+      if (!ctx) return 0;
+      ctx.drawImage(img, 0, 0);
+      const r = document.querySelector('canvas')?.getBoundingClientRect();
+      if (!r) return 0;
+      // Light floor tiles in the upper left of the room; the artifact was near black.
+      let max = 0;
+      for (let dy = 0.2; dy < 0.36; dy += 0.02) {
+        const d = ctx.getImageData(
+          Math.round(r.left + r.width * 0.3),
+          Math.round(r.top + r.height * dy),
+          1,
+          1,
+        ).data;
+        max = Math.max(max, d[0] ?? 0);
+      }
+      return max;
+    }, png);
+    expect(bright).toBeGreaterThan(150);
+  });
+
   test('the shadow question is not asked in the room, only in the entrance garden', async ({
     page,
     isMobile,

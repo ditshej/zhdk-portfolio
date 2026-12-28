@@ -35,5 +35,7 @@ export const en = {
   'house.project5.title': 'Project 5',
   'entrance.doorClosed': 'Opening soon',
   'hud.hint': 'Move: WASD or arrow keys · Tap/click the floor: set target',
+  'hud.hintTalk':
+    'Move: WASD or arrow keys · E/Enter/Space: talk · C/Esc: close',
   'hud.hintTouch': 'Tap the floor to walk',
 };

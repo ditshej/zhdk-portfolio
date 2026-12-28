@@ -39,5 +39,7 @@ export const de: Messages = {
   'entrance.doorClosed': 'Bald geöffnet',
   'hud.hint':
     'Bewegen: WASD oder Pfeiltasten · Tippen/Klicken auf den Boden: Ziel',
+  'hud.hintTalk':
+    'Bewegen: WASD oder Pfeiltasten · E/Enter/Leertaste: sprechen · C/Esc: schliessen',
   'hud.hintTouch': 'Tippe auf den Boden, um zu laufen',
 };

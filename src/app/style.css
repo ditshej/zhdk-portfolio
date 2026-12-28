@@ -272,6 +272,9 @@ canvas {
   height: auto;
   image-rendering: pixelated;
   box-shadow: 0 0 0 0.6rem #1b1f22;
+  /* Chromium (software GL) otherwise paints a mirrored dark block under an overlapping text box;
+     an identity filter keeps the canvas out of that compositing path. */
+  filter: brightness(1);
 }
 
 /* Text box of the handheld rooms: --k screen pixels per game pixel. Double frame = 3k border. */
