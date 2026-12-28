@@ -66,7 +66,7 @@ test.describe('door of house no. 2', () => {
     await page.goto('/#/entrance');
     const s = await state(page);
     expect(s.houses.map((h) => h.targetRoom)).toEqual([
-      null,
+      'leviathan',
       'hub-optcg',
       null,
       null,

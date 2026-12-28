@@ -43,7 +43,7 @@ export const de: Messages = {
   'hub.spot.chest.text': 'Das Projekt ist online. Öffne es in einem neuen Tab.',
   'hub.card.link': 'hub.optcg.ch',
   'hub.card.close': 'Schliessen',
-  'house.project1.title': 'Projekt 1',
+  'house.project1.title': 'Leviathan',
   'house.project2.title': 'Projekt 2',
   'house.project3.title': 'Projekt 3',
   'house.project4.title': 'Projekt 4',
@@ -118,4 +118,8 @@ export const de: Messages = {
   'mirror.card.beanbag.title': 'Credits',
   'mirror.card.beanbag.text':
     'Schrift: Press Start 2P (SIL Open Font License). Werkzeuge: Three.js (MIT), Vite (MIT), TypeScript (Apache-2.0). Erfundene Liste: echte Credits folgen später.',
+  'room.leviathan.title': 'Leviathan',
+  'room.leviathan.back': 'Zurück zum Vorraum',
+  'leviathan.hint': 'Laufen: W/S oder ↑/↓ · Drehen: A/D oder ←/→',
+  'leviathan.hintTouch': 'Knöpfe zum Laufen und Drehen folgen bald',
 };

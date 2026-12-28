@@ -16,6 +16,7 @@ export interface EntranceHouse extends HouseInput {
 export const HOUSES: readonly EntranceHouse[] = [
   {
     titleKey: 'house.project1.title',
+    targetRoom: 'leviathan',
     spot: { anchor: 1, angle: 100, distance: 6 },
   },
   {

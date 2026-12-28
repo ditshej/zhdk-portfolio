@@ -41,7 +41,7 @@ export const en = {
   'hub.spot.chest.text': 'The project is online. Open it in a new tab.',
   'hub.card.link': 'hub.optcg.ch',
   'hub.card.close': 'Close',
-  'house.project1.title': 'Project 1',
+  'house.project1.title': 'Leviathan',
   'house.project2.title': 'Project 2',
   'house.project3.title': 'Project 3',
   'house.project4.title': 'Project 4',
@@ -114,4 +114,8 @@ export const en = {
   'mirror.card.beanbag.title': 'Credits',
   'mirror.card.beanbag.text':
     'Font: Press Start 2P (SIL Open Font License). Tools: Three.js (MIT), Vite (MIT), TypeScript (Apache-2.0). Made-up list: real credits follow later.',
+  'room.leviathan.title': 'Leviathan',
+  'room.leviathan.back': 'Back to the entrance garden',
+  'leviathan.hint': 'Walk: W/S or ↑/↓ · Turn: A/D or ←/→',
+  'leviathan.hintTouch': 'Buttons for walking and turning follow soon',
 };

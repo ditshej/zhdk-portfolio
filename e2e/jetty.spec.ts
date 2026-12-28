@@ -171,7 +171,7 @@ test('the menu entry back from the mirror garden puts the ghost at the end of th
   expect(dist(s.ghost, END)).toBeLessThan(0.1);
 });
 
-test('house 4 shows the jetty hint at its door and stays shut; house 1 keeps its notice', async ({
+test('house 4 shows the jetty hint at its door and stays shut; house 3 keeps its notice', async ({
   page,
 }) => {
   await page.goto('/#/entrance');
@@ -185,12 +185,12 @@ test('house 4 shows the jetty hint at its door and stays shut; house 1 keeps its
     'Project 4 – This door stays shut. Try the jetty at the pond.',
   );
   expect(await room(page)).toBe('entrance');
-  // House 1 keeps its old notice.
-  const first = s.houses[0]?.approach;
-  if (!first) throw new Error('no house 1');
+  // House 3 keeps the plain notice.
+  const first = s.houses[2]?.approach;
+  if (!first) throw new Error('no house 3');
   await teleport(page, first);
   await expect(page.getByTestId('door-hint')).toHaveText(
-    'Project 1 – Opening soon',
+    'Project 3 – Opening soon',
   );
 });
 

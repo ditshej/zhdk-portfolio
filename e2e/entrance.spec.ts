@@ -88,19 +88,27 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   await expect(page.getByTestId('door-hint')).toBeHidden();
 
   // The test hook takes the ghost to the path before the door; the last steps use the keyboard.
-  const route = start.routes[0];
-  const house = start.houses[0];
+  const route = start.routes[2];
+  const house = start.houses[2];
   const before = route?.[route.length - 2];
   if (!route || !house || !before) throw new Error('no route');
-  await page.evaluate(
-    ([x, z]) => window.__game?.teleport(x as number, z as number),
-    [before.x, before.z],
-  );
   // Aim closer to the door than `approach`, so the dead zone stays inside the reach.
   const last = {
     x: house.door.x + 0.6 * (house.approach.x - house.door.x),
     z: house.door.z + 0.6 * (house.approach.z - house.door.z),
   };
+  // Start about 1.2 units before the last point, on the way in, so no obstacle lies in between.
+  const len = Math.hypot(before.x - last.x, before.z - last.z) || 1;
+  const startAt = {
+    x: last.x + (1.2 * (before.x - last.x)) / len,
+    z: last.z + (1.2 * (before.z - last.z)) / len,
+  };
+  await page.evaluate(
+    ([x, z]) => window.__game?.teleport(x as number, z as number),
+    [startAt.x, startAt.z],
+  );
+  // Slow time: no frame can carry the ghost far past the target, even under load.
+  await page.evaluate(() => window.__game?.setTimeScale(0.25));
   for (let i = 0; i < 60; i++) {
     const cur = await state(page);
     const dx = last.x - cur.ghost.x;
@@ -114,14 +122,19 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
       Math.abs(up) > 0.15 ? (up > 0 ? 'w' : 's') : null,
     ].filter((k): k is string => k !== null);
     for (const k of keys) await page.keyboard.down(k);
-    // Hold until the ghost moved a little (not a fixed time).
+    // Hold until the ghost moved a little or stands at the door (not a fixed time).
     await expect
-      .poll(async () => dist((await state(page)).ghost, cur.ghost), {
-        timeout: 5_000,
-      })
-      .toBeGreaterThan(0.15);
+      .poll(
+        async () => {
+          const n = await state(page);
+          return n.nearHouse !== null || dist(n.ghost, cur.ghost) > 0.1;
+        },
+        { timeout: 10_000, intervals: [20] },
+      )
+      .toBe(true);
     for (const k of keys) await page.keyboard.up(k);
   }
+  await page.evaluate(() => window.__game?.setTimeScale(1));
   await expect
     .poll(async () => (await state(page)).nearHouse, { timeout: 5_000 })
     .not.toBeNull();
@@ -208,16 +221,24 @@ test('click/tap: the ghost walks to a door, the hint shows in English, then goes
     else await page.mouse.click(at.x, at.y);
   };
   const s = await state(page);
-  const door = s.houses[0];
+  const door = s.houses[2];
   if (!door) throw new Error('no door');
+  // House 3 is far from the start: put the ghost a few steps before the door, so the tap lands on screen.
+  const lead = s.routes[2]?.at(-5);
+  if (!lead) throw new Error('no route');
+  await page.evaluate(
+    ([x, z]) => window.__game?.teleport(x as number, z as number),
+    [lead.x, lead.z],
+  );
   await click(door.approach);
   await expect(page.getByTestId('door-hint')).toHaveText(
-    'Project 1 – Opening soon',
+    'Project 3 – Opening soon',
     { timeout: 15_000 },
   );
   expect((await state(page)).room).toBe('entrance');
   // Walk back to the entrance: the hint goes away.
-  await click(s.entrance.start);
+  // Walk back along the path (the start itself is off screen from here).
+  await click(s.routes[2]?.at(-12) ?? s.entrance.start);
   await expect(page.getByTestId('door-hint')).toBeHidden({ timeout: 15_000 });
   expect((await state(page)).room).toBe('entrance');
 });
@@ -243,9 +264,13 @@ test('a house that hides the ghost turns transparent and solid again', async ({
   await fast(page);
   const s = await state(page);
   expect(s.houseOpacity.every((o) => o === 1)).toBe(true);
-  const door = s.houses[0];
-  if (!door) throw new Error('no door');
-  await click(door.approach);
+  // House 1 opens a room at its door: stop a few steps before the door, where the house already hides the ghost.
+  const lead = s.routes[0]?.at(-2);
+  if (!lead) throw new Error('no route');
+  await page.evaluate(
+    ([x, z]) => window.__game?.teleport(x as number, z as number),
+    [lead.x, lead.z],
+  );
   await expect
     .poll(async () => (await state(page)).houseOpacity[0], {
       timeout: 15_000,
@@ -256,7 +281,8 @@ test('a house that hides the ghost turns transparent and solid again', async ({
   await page.screenshot({
     path: testInfo.outputPath(`door-project-1-${testInfo.project.name}.png`),
   });
-  await click(s.entrance.start);
+  // Walk back along the path (the start itself is off screen from here).
+  await click(s.routes[0]?.at(-12) ?? s.entrance.start);
   await expect
     .poll(async () => (await state(page)).houseOpacity[0], {
       timeout: 15_000,
@@ -523,8 +549,8 @@ async function pickProject(page: Page, house: number) {
   await page.locator(`[data-pick="house:${house}"]`).click();
 }
 
-// Houses 2 and 5 (index 1 and 4) open a room; see hub-optcg.spec.ts and creativity.spec.ts.
-for (const house of [0, 2, 3]) {
+// Houses 1, 2 and 5 (index 0, 1 and 4) open a room; see leviathan, hub-optcg and creativity specs.
+for (const house of [2, 3]) {
   test(`picking house ${house + 1} in the Projects list walks the ghost along the paths to its door`, async ({
     page,
   }) => {
@@ -735,7 +761,7 @@ test('the Projects overlay: pick a house, the ghost walks to its door; Escape an
   const panel = page.getByTestId('projects-panel');
   await expect(panel).toBeVisible();
   await expect(panel.locator('[data-pick]')).toHaveText([
-    'Projekt 1',
+    'Leviathan',
     'Projekt 2',
     'Projekt 3',
     'Projekt 4',
