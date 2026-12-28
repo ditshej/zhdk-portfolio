@@ -134,8 +134,8 @@ export class Menu {
       ? registry.list().find((m) => m.id === active)
       : undefined;
     this.hint.textContent = window.matchMedia('(pointer: coarse)').matches
-      ? t('hud.hintTouch')
-      : t(room?.pixelView ? 'hud.hintTalk' : 'hud.hint');
+      ? t(room?.hintTouchKey ?? 'hud.hintTouch')
+      : t(room?.hintKey ?? (room?.pixelView ? 'hud.hintTalk' : 'hud.hint'));
     this.notice.textContent = t('notice.noWebgl');
     this.renderNotice();
     this.title.textContent = room ? t(room.titleKey) : '';

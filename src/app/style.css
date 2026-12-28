@@ -405,3 +405,67 @@ canvas {
   outline: calc(1px * var(--k)) solid #14141a;
   outline-offset: calc(1px * var(--k));
 }
+
+/* Creativity room: walk buttons below the ghost, glasses button, placeholder panel. */
+.sphere-walk {
+  position: fixed;
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 7.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 1.5rem;
+  z-index: 5;
+}
+
+/* Walk buttons only on touch devices; desktop uses the keys. */
+@media not (pointer: coarse) {
+  .sphere-walk {
+    display: none;
+  }
+}
+
+.sphere-btn {
+  min-width: 64px;
+  min-height: 64px;
+  font-size: 1.5rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sphere-glasses {
+  position: fixed;
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 7.5rem);
+  min-width: 48px;
+  min-height: 48px;
+  z-index: 5;
+}
+
+.sphere-glasses[aria-pressed='true'] {
+  background: #39f0ff;
+  color: #0e0820;
+}
+
+.sphere-panel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  width: min(90%, 26rem);
+  padding: 1.25rem;
+  border: 2px solid var(--petrol);
+  border-radius: 1rem;
+  background: var(--panel);
+  text-align: center;
+}
+
+.sphere-panel[hidden] {
+  display: none;
+}
+
+.sphere-panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}

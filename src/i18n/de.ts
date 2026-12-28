@@ -54,4 +54,29 @@ export const de: Messages = {
   'hud.hintTalk':
     'Bewegen: WASD oder Pfeiltasten · E/Enter/Leertaste: sprechen · C/Esc: schliessen',
   'hud.hintTouch': 'Tippe auf den Boden, um zu laufen',
+  'room.creativity.title': 'Kreativität',
+  'creativity.glasses': 'Brille: zwischen Toon und Neon wechseln',
+  'entrance.doorOpen': 'E drücken oder tippen zum Eintreten',
+  'creativity.door.title': 'Tür zum Vorraum',
+  'creativity.exit.title': 'Tür am Ende der Spirale',
+  'creativity.item1.title': 'Farbtopf',
+  'creativity.item1.text':
+    'Eine erfundene Notiz: Hier werden Farben gemischt. Der echte Inhalt folgt später.',
+  'creativity.item2.title': 'Papierschiff',
+  'creativity.item2.text':
+    'Eine erfundene Notiz über Falten, Schwimmen und neu Versuchen. Der echte Inhalt folgt später.',
+  'creativity.item3.title': 'Kleine Lampe',
+  'creativity.item3.text':
+    'Eine erfundene Notiz über Ideen, die spät abends angehen. Der echte Inhalt folgt später.',
+  'creativity.item4.title': 'Wackliger Turm',
+  'creativity.item4.text':
+    'Eine erfundene Notiz über Dinge bauen, die umfallen dürfen. Der echte Inhalt folgt später.',
+  'creativity.close': 'Schliessen',
+  'creativity.hint':
+    'Laufen: A/D oder ←/→ · E: öffnen · G: Brille · Element antippen: hinlaufen',
+  'creativity.hintTouch':
+    'Tippe ein Element an, um hinzulaufen · Knöpfe: laufen',
+  'creativity.walkLeft': 'Zurück laufen',
+  'creativity.walkRight': 'Vorwärts laufen',
+  'creativity.hintOpen': 'E / Enter / Leertaste oder tippen zum Öffnen',
 };

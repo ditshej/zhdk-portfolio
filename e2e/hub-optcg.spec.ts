@@ -70,7 +70,7 @@ test.describe('door of house no. 2', () => {
       'hub-optcg',
       null,
       null,
-      null,
+      'creativity',
     ]);
     // Door no. 3: the hint says "Opening soon" and the room stays.
     const closed = s.houses[2];

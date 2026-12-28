@@ -51,4 +51,28 @@ export const en = {
   'hud.hintTalk':
     'Move: WASD or arrow keys · E/Enter/Space: talk · C/Esc: close',
   'hud.hintTouch': 'Tap the floor to walk',
+  'room.creativity.title': 'Creativity',
+  'creativity.glasses': 'Glasses: switch between toon and neon',
+  'entrance.doorOpen': 'Press E or tap to enter',
+  'creativity.door.title': 'Door to the entrance garden',
+  'creativity.exit.title': 'Door at the top of the spiral',
+  'creativity.item1.title': 'Paint pot',
+  'creativity.item1.text':
+    'A made-up note: this is where colours get mixed. Real content follows later.',
+  'creativity.item2.title': 'Paper boat',
+  'creativity.item2.text':
+    'A made-up note about folding, floating and trying again. Real content follows later.',
+  'creativity.item3.title': 'Little lamp',
+  'creativity.item3.text':
+    'A made-up note about ideas that switch on late at night. Real content follows later.',
+  'creativity.item4.title': 'Wobbly tower',
+  'creativity.item4.text':
+    'A made-up note about building things that may fall over. Real content follows later.',
+  'creativity.close': 'Close',
+  'creativity.hint':
+    'Walk: A/D or ←/→ · E: open · G: glasses · Tap an element: walk there',
+  'creativity.hintTouch': 'Tap an element to walk there · buttons: walk',
+  'creativity.walkLeft': 'Walk back',
+  'creativity.walkRight': 'Walk forward',
+  'creativity.hintOpen': 'E / Enter / Space or tap to open',
 };

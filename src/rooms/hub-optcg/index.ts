@@ -359,5 +359,6 @@ export const hubOptcg: RoomModule = {
   titleKey: 'room.hub-optcg.title',
   create: createHubOptcg,
   pixelView: true,
+  shadows: false,
   exitTo: { room: HUB_EXIT_ROOM, labelKey: 'room.hub-optcg.back' },
 };
