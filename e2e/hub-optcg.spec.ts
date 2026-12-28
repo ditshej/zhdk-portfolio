@@ -626,6 +626,42 @@ test.describe('coloured spots, text box and card', () => {
     await page.keyboard.up('a');
   });
 
+  test('the card traps Tab and gives focus back when it closes', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'keyboard test');
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    const card = page.getByTestId('card');
+    const inCard = () =>
+      page.evaluate(
+        () => !!document.activeElement?.closest('[data-testid="card"]'),
+      );
+    await faceSpot(page, SPOTS[2]);
+    await page.keyboard.press('e');
+    await expect(page.getByTestId('textbox')).toBeVisible();
+    await page.keyboard.press('e');
+    await expect(card).toBeVisible();
+    for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Tab']) {
+      await page.keyboard.press(key);
+      expect(await inCard()).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(card).toBeHidden();
+    expect(await inCard()).toBe(false);
+    // Open again, close by the X button.
+    await page.keyboard.press('e');
+    await expect(page.getByTestId('textbox')).toBeVisible();
+    await page.keyboard.press('e');
+    await expect(card).toBeVisible();
+    await page.getByTestId('card-close').click();
+    await expect(card).toBeHidden();
+    expect(await inCard()).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
   test('switching the language changes the text box and the card', async ({
     page,
     isMobile,
@@ -685,7 +721,6 @@ test.describe('coloured spots, text box and card', () => {
     await tap(3, 3);
     await expect(card).toBeHidden();
     // Open again, close by the button.
-    await page.evaluate(() => undefined);
     const ghost = (await state(page)).ghost;
     expect(
       dist(ghost, { x: chest.tile.c + 0.5, z: chest.tile.r + 0.5 }),
