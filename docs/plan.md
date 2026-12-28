@@ -168,3 +168,79 @@ Base: pull request #23 (DIT-1058: projects list, path finding, camera). Task A w
 - Real content (comes later and only replaces texts and pictures).
 - Music and sound.
 - Deploy to the server.
+
+---
+
+# Feature plan: mirror garden with living room ("Portfolio-Minigame")
+
+Status: **accepted** (owner, 2026-12-28, DIT-1063).
+
+## Goal
+
+The first real room behind the entrance garden. The visitor does not enter it through a house but changes sides on purpose: over a jetty and a jump into the pond, the ghost reaches the **mirror garden**. There, a cosy living room stands under the open sky (snacks, TV, sofa and so on), in a simple style like ditshej.ch. The mirror garden **explains the garden** and **shows the project**: signs and furniture are info points.
+
+## Decided
+
+- **Way in (entrance garden `entrance`):** a wooden jetty (trunk wood of the park palette) leads from the east side onto the pond. At its end stands a small sign in the style of the signposts with "Jump". When the ghost stands at the jetty end for a short time (about 1 s), or the visitor taps the sign (the ghost walks there), the ghost jumps in an arc into the pond: water rings, splashes, fade out, then switch to `#/mirror-garden`. Nothing else in the park changes; all houses keep their size.
+- **House 4 in the entrance garden:** stays a house without a room. Instead of "Opening soon", its door shows a hint to the jetty (e.g. "This door stays shut. Try the jetty at the pond."). New text key, EN/DE.
+- **Mirror garden `mirror-garden`:** the same park (same houses, paths, plants, shapes, camera, ground look), mirrored left/right and **at night**: dark blue sky, moonlight with shadows, lanterns along the paths, fireflies, warmly lit windows. The ghost climbs out of the pond at the end of the mirrored jetty. The doors of the mirrored houses do not open.
+- **Explaining the garden (signs):** a glowing sign stands at every mirrored house. At the jetty, a welcome sign ("This is the other side. Here the garden explains itself." or similar). A sign is an info point: E/Enter/Space or a tap shows its sentence in the text box (`src/app/textbox.ts`), e.g. what this house is in the entrance garden.
+- **Living room under the open sky** at the pond: rug on the grass, sofa, table with snacks, shelf, TV, floor lamp, beanbag (furniture as in prototype proto-4), plus plants from the entrance garden.
+- **Info points in the living room** (all six pieces of furniture), each opens a large card (`src/app/card.ts`, as in hub.optcg.ch) with title and text:
+  - TV: pitch, what the project is about
+  - Shelf: process (sketches, prototypes, decisions)
+  - Table with snacks: tech (Three.js, TypeScript, Vite)
+  - Sofa: about me
+  - Floor lamp: what I learned
+  - Beanbag: credits (font, tools, licences)
+- **Using an info point:** the ghost stands in front of it and E/Enter/Space, or a tap on the info point (the ghost walks there first). C/Escape, the X button or a tap next to the card closes it. While a text box or card is open, the character does not move. The logic (which info point is "in front of" the ghost) has no DOM and lives in `src/core/` (use or extend the existing `interact.ts`).
+- **Back:** the mirror garden also has a jetty with "Jump". The jump leads to the entrance garden; the ghost appears there at the jetty end. Also a menu entry back to the entrance garden (`RoomModule.exitTo`).
+- **Hiding:** houses and trees fade out when they hide the ghost (as in the entrance garden).
+- **Direct link:** opening `#/mirror-garden` directly starts the ghost at the jetty end.
+- **Purpose:** show the project. No game goal, no points.
+- **Tech:** own room module `src/rooms/mirror-garden/` on the existing core (Three.js, TypeScript, iso camera, actions instead of keys). Reuse the park build from `src/rooms/entrance/` (no copy of plants and houses); mirroring is a parameter. Jetty, jump and room switch in the entrance garden; logic without DOM/WebGL (detecting the jetty end, jump arc, mirroring points) in `src/core/` with unit tests.
+- **Look:** pastel 3g as in `docs/element-library.md`, night light as its own light setting. `docs/element-library.md` gets the jetty, the sign and the night light.
+- **Character:** the ghost from the entrance garden. No character customisation.
+- **Controls:** WASD/arrows, E/Enter/Space, C/Escape, click/tap to walk. Existing mapping in `src/core/actions.ts`, no new keys.
+- **Languages:** all texts (signs, cards, house 4 hint, room title `room.mirror-garden.title`) are translation keys, EN/DE.
+- **Content:** placeholder texts first (invented test data). Real content comes later, only in translations or configuration.
+- **Prototype:** branch `proto/dit-1063-mirror-garden` (commit `84957ff`, DIT-1068) shows look and flow. It is not merged; the real build starts from `main`.
+
+## Acceptance criteria (checked automatically)
+
+Unit tests (Vitest, gate 80 % in `src/core` stays):
+
+1. Mirroring: a point and the park layout are mirrored left/right correctly; houses, path and pond of the mirror garden lie mirrored to the entrance garden.
+2. Jetty: detecting "the ghost stands at the jetty end" (including the dwell time); jump arc from the jetty end into the pond.
+3. Info points: the info point in front of the ghost is found; none when the ghost is away or faces the wrong way.
+4. `de.ts` has the same keys as `en.ts` (type check).
+
+Browser tests (Playwright, Chromium/Firefox/WebKit/phone; canvas tests in headless Firefox may skip as before):
+
+5. In the entrance garden, walk to the jetty end and wait shortly: the room becomes `mirror-garden`, hash `#/mirror-garden`, the ghost stands at the mirrored jetty end.
+6. A tap on the "Jump" sign in the entrance garden: the ghost walks there and jumps, then `mirror-garden`.
+7. In the mirror garden, a jump from the jetty leads back to `entrance`, ghost at the jetty end. The menu entry back works the same.
+8. Opening `#/mirror-garden` directly: ghost at the jetty end.
+9. House 4 in the entrance garden: the door shows the jetty hint, no room switch. Other doors unchanged.
+10. Each of the six pieces of furniture: E in front of it opens its card with title; Escape closes it; a tap opens it too (the ghost walks there). The character does not move while the card is open.
+11. Signs: E in front of the welcome sign and in front of a house sign shows the sentence in the text box; C closes it.
+12. Hiding: when the ghost stands behind a mirrored house, the house becomes transparent (state via `window.__game.state()`).
+13. Language DE: room title, sign and card texts are German.
+14. Screenshot of the mirror garden at night (desktop and phone) as evidence on the task.
+
+## Tasks (Gimli, one pull request each, in order)
+
+1. **Mirror garden room:** park build with mirror parameter, night light, lanterns, fireflies, windows, hiding, direct link, menu entry back. Criteria 1, 4, 8, 12, 13 (title), 14.
+2. **Jetty and jump in both gardens, house 4 hint** (waits for 1). Criteria 2, 5, 6, 7, 9.
+3. **Living room, signs and info points** (waits for 2). Criteria 3, 10, 11, 13.
+
+Every pull request over about 300 lines also gets a review by Elrond.
+
+## Non-goals
+
+- Further project rooms.
+- Game goal, points, puzzles.
+- Glasses (neon mode) in the mirror garden.
+- Projects list ("Projects" button) in the mirror garden.
+- Real content (comes later, only texts/configuration).
+- Deploy to the server.
