@@ -70,12 +70,11 @@ test('the projects list leads the ghost to house 3 and into the room', async ({
   page,
 }) => {
   await page.goto('/#/entrance');
-  // Slower than in other tests: with big sub-steps the ghost stops just short of this door.
-  await fast(page, 2);
+  // Real time: with big fast-forward steps the ghost stops just short of this door.
   await page.getByTestId('projects-button').click();
   await expect(page.locator('[data-pick="house:2"]')).toHaveText('Reset');
   await page.locator('[data-pick="house:2"]').click();
-  await expect(page).toHaveURL(/#\/reset$/, { timeout: 25_000 });
+  await expect(page).toHaveURL(/#\/reset$/, { timeout: 22_000 });
   await expect.poll(async () => (await state(page)).room).toBe('reset');
 });
 
