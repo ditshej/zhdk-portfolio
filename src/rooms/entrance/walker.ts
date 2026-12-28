@@ -121,6 +121,9 @@ export function createWalker(
             Math.cos(goal - w.heading),
           );
           w.heading += diff * Math.min(1, TURN * dt);
+        } else if (dir.x !== 0 || dir.z !== 0) {
+          // A key pressed against something still turns the ghost to face it.
+          w.heading = Math.atan2(want.x - w.pos.x, want.z - w.pos.z);
         }
         // Blocked by a wall or a tree: give up on the target instead of pushing on.
         if ((w.target || w.route) && moved < step * 0.1) {

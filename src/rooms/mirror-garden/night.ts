@@ -26,7 +26,7 @@ const FIREFLIES = 26;
 const FIREFLY_SEED = 1083;
 
 /** A soft round glow (white centre fading out); tinted by the material colour. */
-function glowTexture(): CanvasTexture | null {
+export function glowTexture(): CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const size = 64;
   const canvas = document.createElement('canvas');

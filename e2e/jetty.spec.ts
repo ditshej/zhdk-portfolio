@@ -100,7 +100,8 @@ for (const garden of ['entrance', 'mirror-garden'] as const) {
     }) => {
       await teleport(page, at(MID));
       await cameraSettled(page);
-      const goal = at({ x: 3.2, z: -2.5 });
+      // On the mirror side the living room stands near there: aim at the grass west of it.
+      const goal = mirrored ? { x: -9, z: 1 } : { x: 3.2, z: -2.5 };
       await tapAt(page, isMobile, goal);
       await expect
         .poll(async () => dist((await state(page)).ghost, goal), {

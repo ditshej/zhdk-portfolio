@@ -83,4 +83,39 @@ export const de: Messages = {
   'creativity.walkLeft': 'Zurück laufen',
   'creativity.walkRight': 'Vorwärts laufen',
   'creativity.hintOpen': 'E / Enter / Leertaste oder tippen zum Öffnen',
+  'mirror.hint':
+    'Gehen: WASD oder Pfeiltasten · E: ansehen · Schild oder Möbel antippen: hinlaufen',
+  'mirror.hintTouch': 'Schild oder Möbel antippen, um hinzulaufen',
+  'mirror.card.close': 'Schliessen',
+  'mirror.sign.welcome.board': 'Willkommen',
+  'mirror.sign.welcome':
+    'Das ist die andere Seite. Hier erklärt sich der Garten selbst.',
+  'mirror.sign.house1':
+    'Erfundene Notiz: Im Vorraum ist das das Haus des ersten Projekts. Echte Inhalte folgen später.',
+  'mirror.sign.house2':
+    'Im Vorraum öffnet diese Tür einen kleinen Handheld-Raum mit einem Karten-Hub.',
+  'mirror.sign.house3':
+    'Erfundene Notiz: Im Vorraum ist das das Haus des dritten Projekts. Echte Inhalte folgen später.',
+  'mirror.sign.house4':
+    'Im Vorraum bleibt diese Tür zu. Der Weg auf diese Seite führt über den Steg.',
+  'mirror.sign.house5':
+    'Im Vorraum führt diese Tür in einen runden Raum über Kreativität.',
+  'mirror.card.tv.title': 'Pitch',
+  'mirror.card.tv.text':
+    'Ein erfundener Pitch: ein Satz dazu, worum es in diesem Portfolio geht und warum es ein Garten mit Wohnzimmer ist. Echte Inhalte folgen später.',
+  'mirror.card.shelf.title': 'Prozess',
+  'mirror.card.shelf.text':
+    'Eine erfundene Notiz zu Skizzen, Prototypen und den Entscheidungen dazwischen. Echte Inhalte folgen später.',
+  'mirror.card.table.title': 'Technik',
+  'mirror.card.table.text':
+    'Gebaut mit Three.js, TypeScript und Vite. Erfundenes Detail: Schritt für Schritt, jeder Raum ein Modul.',
+  'mirror.card.sofa.title': 'Über mich',
+  'mirror.card.sofa.text':
+    'Eine erfundene Notiz zur Person hinter dem Portfolio. Echte Inhalte folgen später.',
+  'mirror.card.lamp.title': 'Gelerntes',
+  'mirror.card.lamp.text':
+    'Eine erfundene Notiz dazu, was unterwegs klar wurde: kleine Ideen, spät eingeschaltet. Echte Inhalte folgen später.',
+  'mirror.card.beanbag.title': 'Credits',
+  'mirror.card.beanbag.text':
+    'Schrift: Press Start 2P (SIL Open Font License). Werkzeuge: Three.js (MIT), Vite (MIT), TypeScript (Apache-2.0). Erfundene Liste: echte Credits folgen später.',
 };

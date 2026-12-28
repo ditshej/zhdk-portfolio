@@ -79,4 +79,39 @@ export const en = {
   'creativity.walkLeft': 'Walk back',
   'creativity.walkRight': 'Walk forward',
   'creativity.hintOpen': 'E / Enter / Space or tap to open',
+  'mirror.hint':
+    'Walk: WASD or arrow keys · E: look at it · Tap a sign or a piece of furniture: walk there',
+  'mirror.hintTouch': 'Tap a sign or a piece of furniture to walk there',
+  'mirror.card.close': 'Close',
+  'mirror.sign.welcome.board': 'Welcome',
+  'mirror.sign.welcome':
+    'This is the other side. Here the garden explains itself.',
+  'mirror.sign.house1':
+    'Made-up note: in the entrance garden this is the first project house. Real content follows later.',
+  'mirror.sign.house2':
+    'In the entrance garden this door opens a small handheld room with a card hub.',
+  'mirror.sign.house3':
+    'Made-up note: in the entrance garden this is the third project house. Real content follows later.',
+  'mirror.sign.house4':
+    'In the entrance garden this door stays shut. The way to this side is the jetty.',
+  'mirror.sign.house5':
+    'In the entrance garden this door leads into a round room about creativity.',
+  'mirror.card.tv.title': 'Pitch',
+  'mirror.card.tv.text':
+    'A made-up pitch: one sentence on what this portfolio is about and why it is a garden with a living room. Real content follows later.',
+  'mirror.card.shelf.title': 'Process',
+  'mirror.card.shelf.text':
+    'A made-up note about sketches, prototypes and the decisions between them. Real content follows later.',
+  'mirror.card.table.title': 'Tech',
+  'mirror.card.table.text':
+    'Built with Three.js, TypeScript and Vite. Made-up detail: one small step at a time, every room a module.',
+  'mirror.card.sofa.title': 'About me',
+  'mirror.card.sofa.text':
+    'A made-up note about the person behind the portfolio. Real content follows later.',
+  'mirror.card.lamp.title': 'What I learned',
+  'mirror.card.lamp.text':
+    'A made-up note about what clicked on the way: small ideas, switched on late. Real content follows later.',
+  'mirror.card.beanbag.title': 'Credits',
+  'mirror.card.beanbag.text':
+    'Font: Press Start 2P (SIL Open Font License). Tools: Three.js (MIT), Vite (MIT), TypeScript (Apache-2.0). Made-up list: real credits follow later.',
 };
