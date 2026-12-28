@@ -105,7 +105,11 @@ The mirror garden is the entrance park mirrored left/right (x and z swapped, so 
 | Warm          | `#ffe3a3` | Lanterns, window panes                      |
 | Firefly       | `#fff0a0` | Fireflies                                   |
 
-Lanterns (petrol post, warm bulb, soft pool of light on the ground) stand along the main path and beside every door. Windows are warm panes on all walls of every house and fade with the house. A wooden jetty (trunk wood) leads onto the pond; the ghost starts at its end. No butterflies at night.
+Lanterns (petrol post, warm bulb, soft pool of light on the ground) stand along the main path and beside every door. Windows are warm panes on all walls of every house and fade with the house. No butterflies at night. The jetty and its sign are described below.
+
+### Jetty and "Jump" sign (both gardens)
+
+A wooden jetty (trunk wood `#dcb48c`, `buildJetty` in `src/rooms/entrance/jetty.ts`) leads from the east shore onto the pond: a flat deck 1.4 wide with four piles. The mirror garden has it mirrored (it runs along z). At its water end stands the **"Jump" sign**: a trunk-wood post with a small light board (`#fff8ec`, brown lettering; lit and warm at night) that turns towards the camera. The word is the text key `jetty.jump` (EN "Jump", DE "Spring"). A tap on the sign carries the pick id `jump-sign`. The jump is an arc into the pond with two water rings (pond ring colour), a few droplets and a dark veil (`#0e0820`, `RoomContext.setFade`); the ghost climbs out of the water at the end of the other jetty while the veil clears.
 
 ## 02 Typeface
 

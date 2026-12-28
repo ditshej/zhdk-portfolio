@@ -42,6 +42,8 @@ export interface RoomContext {
   holdAction(action: Action, on: boolean): void;
   /** Sets the scene background colour; null keeps the page colour. */
   setBackground(color: number | null): void;
+  /** Covers the picture with a dark veil: 0 = clear, 1 = black. The core clears it when a room is left. */
+  setFade(level: number): void;
   /** Translates a key into the active language. */
   text(key: TranslationKey): string;
   /** Calls `listener` after each language change; returns the function that stops it. */

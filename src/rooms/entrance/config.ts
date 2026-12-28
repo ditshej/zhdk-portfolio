@@ -3,6 +3,8 @@ import type { TranslationKey } from '../../i18n';
 
 export interface EntranceHouse extends HouseInput {
   titleKey: TranslationKey;
+  /** Notice at a closed door instead of "Opening soon". */
+  doorHintKey?: TranslationKey;
 }
 
 /**
@@ -27,6 +29,7 @@ export const HOUSES: readonly EntranceHouse[] = [
   },
   {
     titleKey: 'house.project4.title',
+    doorHintKey: 'entrance.doorJetty',
     spot: { anchor: 7, angle: 160, distance: 6 },
   },
   {

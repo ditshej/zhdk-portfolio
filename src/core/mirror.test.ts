@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FLOWER_SEED, HOUSES, PARK } from '../rooms/entrance/config';
-import { canStand, layoutPark } from './garden';
+import { canStand, inHouse, layoutPark } from './garden';
 import { lanternSpots, mirrorLayout, mirrorPoint, mirrorYaw } from './mirror';
 
 const layout = layoutPark(PARK, HOUSES, FLOWER_SEED);
@@ -98,5 +98,91 @@ describe('lanternSpots', () => {
 
   it('gives the same lanterns for the same park', () => {
     expect(lanternSpots(mirrored)).toEqual(lanternSpots(mirrored));
+  });
+});
+
+describe('mirrored houses keep their alignment', () => {
+  // Points around the footprint: on the walls, just in and just out of them.
+  const around = (h: { x: number; z: number }) => {
+    const out: { x: number; z: number }[] = [];
+    for (let i = -8; i <= 8; i++)
+      for (let j = -8; j <= 8; j++)
+        out.push({ x: h.x + i * 0.3, z: h.z + j * 0.3 });
+    return out;
+  };
+
+  it('has the same footprint: inside the house maps to inside the mirrored house', () => {
+    layout.houses.forEach((h, i) => {
+      const m = mirrored.houses[i];
+      if (!m) throw new Error('missing mirrored house');
+      for (const p of around(h)) {
+        for (const margin of [0, 0.35]) {
+          expect(inHouse(m, mirrorPoint(p), margin)).toBe(
+            inHouse(h, p, margin),
+          );
+        }
+      }
+    });
+  });
+
+  it('has the corners and wall midpoints of the footprint mirrored', () => {
+    layout.houses.forEach((h, i) => {
+      const m = mirrored.houses[i];
+      if (!m) throw new Error('missing mirrored house');
+      const e = 1e-3;
+      // Just inside and just outside each wall (edge points) of the original.
+      const { width: w, depth: d } = h;
+      for (const [u, v] of [
+        [d / 2, 0],
+        [-d / 2, 0],
+        [0, w / 2],
+        [0, -w / 2],
+        [d / 2, w / 2],
+        [-d / 2, -w / 2],
+      ] as const) {
+        const c = Math.cos(h.angle);
+        const s = Math.sin(h.angle);
+        const edge = { x: h.x + u * c - v * s, z: h.z + u * s + v * c };
+        const dirU = Math.sign(u) || 0;
+        const dirV = Math.sign(v) || 0;
+        const inside = {
+          x: edge.x - (dirU * c - dirV * s) * e,
+          z: edge.z - (dirU * s + dirV * c) * e,
+        };
+        const outside = {
+          x: edge.x + (dirU * c - dirV * s) * e,
+          z: edge.z + (dirU * s + dirV * c) * e,
+        };
+        expect(inHouse(h, inside)).toBe(true);
+        expect(inHouse(m, mirrorPoint(inside))).toBe(true);
+        expect(inHouse(h, outside)).toBe(false);
+        expect(inHouse(m, mirrorPoint(outside))).toBe(false);
+      }
+    });
+  });
+
+  it('turns the door normal into its mirror image', () => {
+    layout.houses.forEach((h, i) => {
+      const m = mirrored.houses[i];
+      if (!m) throw new Error('missing mirrored house');
+      // Door normal: from the middle of the house out through the door.
+      const normal = { x: h.door.x - h.x, z: h.door.z - h.z };
+      const mNormal = { x: m.door.x - m.x, z: m.door.z - m.z };
+      expect(mNormal.x).toBeCloseTo(normal.z);
+      expect(mNormal.z).toBeCloseTo(normal.x);
+      // The rendered house faces -z in its own frame, turned by rotationY.
+      const facing = (rotationY: number) => ({
+        x: -Math.sin(rotationY),
+        z: -Math.cos(rotationY),
+      });
+      const f = facing(h.rotationY);
+      const mf = facing(m.rotationY);
+      expect(f.x).toBeCloseTo(normal.x / Math.hypot(normal.x, normal.z));
+      expect(mf.x).toBeCloseTo(f.z);
+      expect(mf.z).toBeCloseTo(f.x);
+      // The spot in front of the door stays in front of it.
+      expect(m.approach.x).toBeCloseTo(h.approach.z);
+      expect(m.approach.z).toBeCloseTo(h.approach.x);
+    });
   });
 });

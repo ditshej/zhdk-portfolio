@@ -1,6 +1,5 @@
 import {
   AdditiveBlending,
-  BoxGeometry,
   CanvasTexture,
   CircleGeometry,
   CylinderGeometry,
@@ -16,9 +15,8 @@ import {
 } from 'three';
 import type { Point } from '../../core/actions';
 import { createRng, type House, type ParkLayout } from '../../core/garden';
-import { JETTY } from '../../core/jetty';
-import { lanternSpots, mirrorPoint } from '../../core/mirror';
-import { NIGHT_TOKENS, PARK } from '../entrance/palette';
+import { lanternSpots } from '../../core/mirror';
+import { NIGHT_TOKENS } from '../entrance/palette';
 import { houseName } from '../entrance/scene';
 
 const LANTERN_HEIGHT = 1.5;
@@ -120,34 +118,6 @@ export function addWindows(root: Object3D, layout: ParkLayout): void {
   for (const h of layout.houses) {
     root.getObjectByName(houseName(h.index))?.add(windowsOf(h));
   }
-}
-
-/** The wooden jetty into the pond, mirrored with the park. */
-export function buildJetty(): Group {
-  const group = new Group();
-  group.name = 'jetty';
-  const wood = new MeshLambertMaterial({ color: PARK.trunk });
-  const length = JETTY.shoreX - JETTY.endX;
-  const centre = mirrorPoint({
-    x: (JETTY.shoreX + JETTY.endX) / 2,
-    z: JETTY.z,
-  });
-  const deck = new Mesh(new BoxGeometry(JETTY.half * 2, 0.1, length), wood);
-  deck.position.set(centre.x, JETTY.deck - 0.05, centre.z);
-  group.add(deck);
-  const pile = new CylinderGeometry(0.07, 0.07, 0.7, 8);
-  for (const along of [JETTY.endX + 0.1, (JETTY.shoreX + JETTY.endX) / 2]) {
-    for (const side of [-1, 1]) {
-      const p = mirrorPoint({
-        x: along,
-        z: JETTY.z + side * (JETTY.half - 0.08),
-      });
-      const m = new Mesh(pile, wood);
-      m.position.set(p.x, JETTY.deck - 0.35, p.z);
-      group.add(m);
-    }
-  }
-  return group;
 }
 
 export interface Fireflies {
