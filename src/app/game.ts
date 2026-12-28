@@ -152,6 +152,12 @@ export class Game {
     if (!door) return;
     door.elapsed += dt;
     if (door.elapsed >= transitionSeconds(reducedMotion())) {
+      // A long frame may jump past the dark moment: the switch must still happen.
+      if (door.swap) {
+        const swap = door.swap;
+        door.swap = null;
+        swap();
+      }
       this.door = null;
       this.canvas?.style.removeProperty('transform');
       this.canvas?.style.removeProperty('transform-origin');
