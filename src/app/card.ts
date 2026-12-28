@@ -13,6 +13,7 @@ export class Card {
   private readonly text = document.createElement('p');
   private readonly link = document.createElement('a');
   private readonly close = document.createElement('button');
+  private previousFocus: HTMLElement | null = null;
 
   constructor(
     container: HTMLElement,
@@ -46,6 +47,26 @@ export class Card {
         this.onClose();
       }
     });
+    // Focus trap while open: Tab and Shift+Tab cycle through the close button
+    // and the link (if shown).
+    this.el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const items = [this.close, this.link].filter((n) => !n.hidden);
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !this.panel.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (
+        !e.shiftKey &&
+        (active === last || !this.panel.contains(active))
+      ) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
     this.panel.append(
       this.close,
       this.title,
@@ -74,11 +95,24 @@ export class Card {
     }
     const wasHidden = this.el.hidden;
     this.el.hidden = false;
-    if (wasHidden) this.close.focus({ preventScroll: true });
+    if (wasHidden) {
+      const active = document.activeElement;
+      this.previousFocus = active instanceof HTMLElement ? active : null;
+      this.close.focus({ preventScroll: true });
+    }
   }
 
   hide(): void {
+    const hadFocus = this.el.contains(document.activeElement);
+    const back = this.previousFocus;
+    this.previousFocus = null;
     this.el.hidden = true;
+    if (!hadFocus) return;
+    if (back && back.isConnected && !this.el.contains(back)) {
+      back.focus({ preventScroll: true });
+    } else if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
   }
 
   /** Scale of the picture: one game pixel is `k` screen pixels. */
