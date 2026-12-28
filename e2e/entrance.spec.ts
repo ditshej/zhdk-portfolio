@@ -758,6 +758,13 @@ test('the Projects overlay: pick a house, the ghost walks to its door; Escape an
   await panel.locator('.close').click();
   await expect(panel).toBeHidden();
   // Enter on a focused entry picks it.
+  // Start close to the door (test hook), so the walk is short under load.
+  const near = (await state(page)).routes[2]?.at(-4);
+  if (!near) throw new Error('no route');
+  await page.evaluate(
+    ([x, z]) => window.__game?.teleport(x as number, z as number),
+    [near.x, near.z],
+  );
   await button.click();
   await panel.locator('[data-pick="house:2"]').focus();
   await page.keyboard.press('Enter');
