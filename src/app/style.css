@@ -309,3 +309,99 @@ canvas {
 .textbox[hidden] {
   display: none;
 }
+
+.card {
+  --k: 2;
+  --accent: #d8452e;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 20, 26, 0.55);
+  z-index: 6;
+}
+
+.card[hidden] {
+  display: none;
+}
+
+.card-panel {
+  position: relative;
+  box-sizing: border-box;
+  width: calc(144px * var(--k));
+  max-height: calc(136px * var(--k));
+  overflow: hidden;
+  padding: calc(4px * var(--k));
+  border: calc(3px * var(--k)) double #14141a;
+  background: #f2f2f2;
+  color: #14141a;
+  font-family: 'Press Start 2P', monospace;
+  font-size: calc(8px * var(--k));
+  line-height: calc(10px * var(--k));
+  overflow-wrap: anywhere;
+}
+
+.card-title {
+  margin: 0 calc(14px * var(--k)) calc(4px * var(--k)) 0;
+  padding-bottom: calc(2px * var(--k));
+  border-bottom: calc(2px * var(--k)) solid var(--accent);
+  font-size: calc(8px * var(--k));
+  font-weight: normal;
+}
+
+/* Picture placeholder: accent colour with a screentone. */
+.card-picture {
+  height: calc(32px * var(--k));
+  margin-bottom: calc(4px * var(--k));
+  border: calc(1px * var(--k)) solid #14141a;
+  background-color: var(--accent);
+  background-image: conic-gradient(
+    #14141a 25%,
+    transparent 0 50%,
+    #14141a 0 75%,
+    transparent 0
+  );
+  background-size: calc(2px * var(--k)) calc(2px * var(--k));
+  opacity: 0.85;
+}
+
+.card-text {
+  margin: 0;
+}
+
+.card-link {
+  display: inline-block;
+  margin-top: calc(4px * var(--k));
+  color: #14141a;
+  background: var(--accent);
+  padding: calc(1px * var(--k)) calc(3px * var(--k));
+  text-decoration: none;
+  border: calc(1px * var(--k)) solid #14141a;
+}
+
+.card-link[hidden] {
+  display: none;
+}
+
+.card-close {
+  position: absolute;
+  top: calc(2px * var(--k));
+  right: calc(2px * var(--k));
+  width: calc(12px * var(--k));
+  height: calc(12px * var(--k));
+  padding: 0;
+  border: calc(1px * var(--k)) solid #14141a;
+  background: #f2f2f2;
+  color: #14141a;
+  font: inherit;
+  font-size: calc(8px * var(--k));
+  line-height: 1;
+  cursor: pointer;
+}
+
+.card-close:focus-visible,
+.card-link:focus-visible {
+  outline: calc(1px * var(--k)) solid #14141a;
+  outline-offset: calc(1px * var(--k));
+}

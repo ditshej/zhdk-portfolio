@@ -2,7 +2,7 @@ import { Mesh, MeshBasicMaterial, PlaneGeometry, type Texture } from 'three';
 import type { ActionState, Point } from '../../core/actions';
 import { approachTile, talkerInFront } from '../../core/interact';
 import { followRoute, type RouteProgress } from '../../core/follow';
-import type { Room, RoomContext, RoomModule } from '../../core/room';
+import type { CardView, Room, RoomContext, RoomModule } from '../../core/room';
 import {
   TILE_PX,
   cameraFocusFor,
@@ -20,10 +20,16 @@ import {
   HUB_EXIT_ROOM,
   HUB_GRID,
   HUB_PEOPLE,
+  HUB_SPOTS,
   HUB_START,
   type Person,
+  type Spot,
 } from './config';
 import type { TranslationKey } from '../../i18n/types';
+
+type Talkable = Person | Spot;
+const TALKABLES: readonly Talkable[] = [...HUB_PEOPLE, ...HUB_SPOTS];
+const isSpot = (t: Talkable): t is Spot => 'say' in t;
 
 const SPEED = 4.5; // tiles per second
 /** Waypoints are tile centres: cut no corner, pass them closely. */
@@ -49,20 +55,45 @@ function createHubOptcg(): Room {
   let leaving = false;
   /** Text key of the open text box (null: closed). */
   let dialog: TranslationKey | null = null;
-  /** A tap on a person: walk to `tile`, look `facing`, then talk. */
-  let pending: { person: Person; tile: Tile; facing: Facing } | null = null;
+  /** The spot whose sentence is open: the large card follows it. */
+  let dialogSpot: Spot | null = null;
+  /** The spot whose large card is open (null: closed). */
+  let cardSpot: Spot | null = null;
+  /** A tap on a person or spot: walk to `tile`, look `facing`, then talk. */
+  let pending: { who: Talkable; tile: Tile; facing: Facing } | null = null;
   let stopLocale: (() => void) | null = null;
   let hitAreas: Mesh[] = [];
 
-  const talk = (person: Person) => {
-    dialog = person.textKey;
+  const talk = (who: Talkable) => {
+    const spot = isSpot(who) ? who : null;
+    dialog = spot ? spot.say : (who as Person).textKey;
+    dialogSpot = spot;
     route = null;
     pending = null;
-    ctx?.setDialog(ctx.text(person.textKey));
+    ctx?.setDialog(ctx.text(dialog));
   };
   const closeDialog = () => {
     dialog = null;
+    dialogSpot = null;
     ctx?.setDialog(null);
+  };
+  const cardView = (spot: Spot, c: RoomContext): CardView => ({
+    color: spot.color,
+    title: c.text(spot.title),
+    text: c.text(spot.text),
+    closeLabel: c.text('hub.card.close'),
+    ...(spot.link
+      ? { link: { href: spot.link, label: c.text('hub.card.link') } }
+      : {}),
+  });
+  const openCard = (spot: Spot) => {
+    closeDialog();
+    cardSpot = spot;
+    if (ctx) ctx.setCard(cardView(spot, ctx));
+  };
+  const closeCard = () => {
+    cardSpot = null;
+    ctx?.setCard(null);
   };
 
   const place = () => {
@@ -84,6 +115,8 @@ function createHubOptcg(): Room {
       route = null;
       leaving = false;
       dialog = null;
+      dialogSpot = null;
+      cardSpot = null;
       pending = null;
       walked = 0;
       const planeMaterial = (map: Texture) =>
@@ -102,20 +135,22 @@ function createHubOptcg(): Room {
       );
       context.scene.add(floor, sprite);
       // Invisible tap areas over every person (and the counter in front of the barkeeper).
-      hitAreas = HUB_PEOPLE.flatMap((person) =>
-        person.tiles.map((t) => {
+      hitAreas = TALKABLES.flatMap((who) =>
+        who.tiles.map((t) => {
           const area = new Mesh(
             new PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
             new MeshBasicMaterial({ visible: false }),
           );
           area.position.set(t.c + 0.5, 0.3, t.r + 0.5);
-          area.userData['pick'] = `person:${person.id}`;
+          area.userData['pick'] =
+            `${isSpot(who) ? 'spot' : 'person'}:${who.id}`;
           context.scene.add(area);
           return area;
         }),
       );
       stopLocale = context.onLocale(() => {
         if (dialog) context.setDialog(context.text(dialog));
+        if (cardSpot) context.setCard(cardView(cardSpot, context));
       });
       place();
     },
@@ -123,9 +158,22 @@ function createHubOptcg(): Room {
     update(dt, actions: ActionState) {
       if (!ctx || !sprite || !faces || leaving) return;
       const step = SPEED * dt;
-      // While the text box is open the figure stands still; C/Escape closes it.
+      // While the card is open the figure stands still; C/Escape closes it.
+      if (cardSpot) {
+        if (actions.cancel) closeCard();
+        route = null;
+        pending = null;
+        if (actions.target || actions.pick) ctx.clearTarget();
+        return;
+      }
+      // While the text box is open the figure stands still; C/Escape closes it,
+      // E/Enter/Space or a tap on it goes on (a spot opens its card).
       if (dialog) {
         if (actions.cancel) closeDialog();
+        else if (actions.interact) {
+          if (dialogSpot) openCard(dialogSpot);
+          else closeDialog();
+        }
         route = null;
         pending = null;
         if (actions.target || actions.pick) ctx.clearTarget();
@@ -151,8 +199,12 @@ function createHubOptcg(): Room {
         route = null;
         pending = null;
       }
-      const tapped = /^person:(\w+)$/.exec(actions.pick ?? '')?.[1];
-      const person = tapped ? HUB_PEOPLE.find((p) => p.id === tapped) : null;
+      const tapped = /^(person|spot):(\w+)$/.exec(actions.pick ?? '');
+      const person = tapped
+        ? TALKABLES.find(
+            (p) => p.id === tapped[2] && isSpot(p) === (tapped[1] === 'spot'),
+          )
+        : null;
       if (!dir && person) {
         // A tap on a person: walk to a free tile next to them, then talk.
         const spot = approachTile(
@@ -164,7 +216,7 @@ function createHubOptcg(): Room {
           const found = walkTiles(grid, pos, tileCenter(spot.tile));
           route = found.length > 0 ? found : null;
           progress = { index: 0 };
-          pending = { person, ...spot };
+          pending = { who: person, ...spot };
         }
       } else if (!dir && actions.target) {
         // A tap on the floor: walk over free tiles (or to the nearest reachable one).
@@ -203,7 +255,7 @@ function createHubOptcg(): Room {
         pos = next;
       }
       if (!dir && actions.interact) {
-        const front = talkerInFront(HUB_PEOPLE, pos, facing);
+        const front = talkerInFront(TALKABLES, pos, facing);
         if (front) talk(front);
       }
       if (pending && !route) {
@@ -211,7 +263,7 @@ function createHubOptcg(): Room {
         const here = tileOf(pos);
         if (here.c === pending.tile.c && here.r === pending.tile.r) {
           facing = pending.facing;
-          talk(pending.person);
+          talk(pending.who);
         }
         pending = null;
       }
@@ -243,6 +295,7 @@ function createHubOptcg(): Room {
       stopLocale?.();
       stopLocale = null;
       ctx?.setDialog(null);
+      ctx?.setCard(null);
       for (const a of hitAreas) {
         a.removeFromParent();
         a.geometry.dispose();
@@ -250,6 +303,8 @@ function createHubOptcg(): Room {
       }
       hitAreas = [];
       dialog = null;
+      dialogSpot = null;
+      cardSpot = null;
       pending = null;
       for (const o of [floor, sprite]) {
         if (!o) continue;
@@ -283,7 +338,17 @@ function createHubOptcg(): Room {
           tiles: p.tiles,
           textKey: p.textKey,
         })),
+        spots: HUB_SPOTS.map((p) => ({
+          id: p.id,
+          tile: p.tile,
+          color: p.color,
+        })),
         dialog: dialog && { key: dialog, text: ctx?.text(dialog) },
+        card: cardSpot && {
+          id: cardSpot.id,
+          title: ctx?.text(cardSpot.title),
+          link: cardSpot.link ?? null,
+        },
       };
     },
   };

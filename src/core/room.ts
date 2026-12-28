@@ -2,6 +2,17 @@ import type { Scene } from 'three';
 import type { ActionState, Point } from './actions';
 import type { TranslationKey } from '../i18n/types';
 
+/** The large card of a coloured spot: all texts are already translated. */
+export interface CardView {
+  /** Accent colour (CSS). */
+  color: string;
+  title: string;
+  text: string;
+  closeLabel: string;
+  /** A link that opens in a new tab. */
+  link?: { href: string; label: string };
+}
+
 /** What the core hands to a room when it is mounted. */
 export interface RoomContext {
   scene: Scene;
@@ -23,6 +34,8 @@ export interface RoomContext {
   goTo(roomId: string): void;
   /** Shows the text box at the bottom of the handheld picture with this text, or hides it with null. */
   setDialog(text: string | null): void;
+  /** Shows the large card over the handheld picture, or hides it with null. */
+  setCard(card: CardView | null): void;
   /** Shows a short notice made of these keys (joined by the menu), or hides it with null. */
   setNotice(keys: readonly TranslationKey[] | null): void;
 }

@@ -109,6 +109,11 @@ export class ActionTracker {
     this.cancelPressed = true;
   }
 
+  /** An interact that did not come from a key (e.g. a tap on the text box). */
+  pressInteract(): void {
+    this.interactPressed = true;
+  }
+
   /** Called by a room when it reached the target. */
   clearTarget(): void {
     this.target = null;

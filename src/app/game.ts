@@ -18,6 +18,7 @@ import type { Room, RoomModule } from '../core/room';
 import { CAMERA_OFFSET } from '../core/occlusion';
 import { CameraRig, parkOverhang, viewSize, type View } from '../core/camera';
 import { Textbox } from './textbox';
+import { Card } from './card';
 import { TILE_PX, VIEW_COLS, VIEW_ROWS, pixelScale } from '../core/tilegrid';
 
 /** Space kept free above and below the handheld picture for the top bar and the hint. */
@@ -46,6 +47,7 @@ export class Game {
   private cameraBounds: number | null = null;
   /** Handheld mode: the room sets the camera focus itself (tile units, top-down). */
   private readonly textbox: Textbox;
+  private readonly card: Card;
   private pixel = false;
   private readonly pixelFocus = { x: 0, z: 0 };
   private readonly focusVec = new Vector3();
@@ -66,7 +68,9 @@ export class Game {
       container.appendChild(this.canvas);
     }
 
-    this.textbox = new Textbox(container, () => this.actions.pressCancel());
+    // A tap on the text box goes on (opens the card of a spot, or closes a person's box).
+    this.textbox = new Textbox(container, () => this.actions.pressInteract());
+    this.card = new Card(container, () => this.actions.pressCancel());
     this.placeCamera();
 
     window.addEventListener('resize', this.resize);
@@ -95,6 +99,7 @@ export class Game {
     this.room?.unmount();
     this.onNotice(null);
     this.textbox.hide();
+    this.card.set(null);
     this.actions.setTarget(null);
     // A key still held while a door was passed must not carry the walker on in the next room.
     this.actions.releaseAll();
@@ -128,6 +133,7 @@ export class Game {
       },
       setCameraKeep: (points) => this.rig.setKeep(points),
       setDialog: (text) => this.textbox.set(text),
+      setCard: (card) => this.card.set(card),
       setNotice: (keys) => this.onNotice(keys),
       text: (key) => this.i18n?.t(key) ?? key,
       onLocale: (listener) => this.i18n?.subscribe(listener) ?? (() => {}),
@@ -205,6 +211,7 @@ export class Game {
     this.canvas?.removeEventListener('pointerdown', this.onPointerDown);
     this.room?.unmount();
     this.textbox.dispose();
+    this.card.dispose();
     this.renderer?.dispose();
   }
 
@@ -264,6 +271,7 @@ export class Game {
         this.canvas.style.height = `${VIEW_ROWS * TILE_PX * k}px`;
       }
       this.textbox.layout(k);
+      this.card.layout(k);
       return;
     }
     if (this.canvas) {

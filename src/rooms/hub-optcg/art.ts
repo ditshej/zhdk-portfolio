@@ -10,7 +10,9 @@ import {
   HUB_BARRELS,
   HUB_COUNTER,
   HUB_PEOPLE,
+  HUB_SPOTS,
   HUB_TABLES,
+  SPOT_COLORS,
   HUB_WALL,
   type Person,
 } from './config';
@@ -346,9 +348,57 @@ function drawBarkeeper(g: Ctx, p: Person): void {
   rect(g, GREY.white, x + 5, y + 10, 6, 4);
 }
 
-function drawWallItem(g: Ctx, kind: 'poster' | 'wheel', c: number): void {
+/** The red board on the wall: a frame, pinned notes and a heading strip. */
+function drawBoard(g: Ctx, x: number, y: number): void {
+  rect(g, GREY.black, x + 1, y + 1, 14, 14);
+  rect(g, SPOT_COLORS.red, x + 2, y + 2, 12, 12);
+  rect(g, GREY.white, x + 3, y + 3, 10, 3);
+  rect(g, GREY.white, x + 3, y + 8, 4, 5);
+  rect(g, GREY.white, x + 9, y + 8, 4, 5);
+  rect(g, GREY.dark, x + 4, y + 4, 8, 1);
+  tone(g, GREY.dark, x + 4, y + 10, 2, 2);
+  tone(g, GREY.dark, x + 10, y + 10, 2, 2);
+  rect(g, GREY.black, x + 5, y + 8, 1, 1);
+  rect(g, GREY.black, x + 11, y + 8, 1, 1);
+}
+
+/** The yellow terminal: a box with a screen, keys and a stand. */
+function drawTerminal(g: Ctx, t: Tile): void {
+  const x = t.c * TILE_PX;
+  const y = t.r * TILE_PX;
+  rect(g, GREY.black, x + 1, y + 1, 14, 11);
+  rect(g, SPOT_COLORS.yellow, x + 3, y + 3, 10, 6);
+  rect(g, GREY.black, x + 4, y + 4, 4, 1);
+  rect(g, GREY.black, x + 4, y + 6, 6, 1);
+  rect(g, GREY.light, x + 2, y + 10, 12, 1);
+  rect(g, GREY.black, x + 3, y + 12, 10, 3);
+  tone(g, GREY.light, x + 4, y + 13, 8, 1);
+}
+
+/** The blue chest: wooden body, blue lid and clasp. */
+function drawChest(g: Ctx, t: Tile): void {
+  const x = t.c * TILE_PX;
+  const y = t.r * TILE_PX;
+  rect(g, GREY.black, x + 1, y + 3, 14, 12);
+  rect(g, SPOT_COLORS.blue, x + 2, y + 4, 12, 4);
+  rect(g, GREY.light, x + 2, y + 9, 12, 5);
+  tone(g, GREY.dark, x + 2, y + 11, 12, 3);
+  rect(g, GREY.black, x + 2, y + 8, 12, 1);
+  rect(g, GREY.white, x + 7, y + 7, 2, 3);
+  rect(g, GREY.black, x + 8, y + 8, 1, 1);
+}
+
+function drawWallItem(
+  g: Ctx,
+  kind: 'poster' | 'wheel' | 'board',
+  c: number,
+): void {
   const x = c * TILE_PX;
   const y = 0;
+  if (kind === 'board') {
+    drawBoard(g, x, y);
+    return;
+  }
   if (kind === 'poster') {
     rect(g, GREY.black, x + 2, y + 1, 12, 14);
     rect(g, GREY.white, x + 3, y + 2, 10, 12);
@@ -383,6 +433,10 @@ function drawFurniture(g: Ctx): void {
   drawCounter(g);
   for (const t of HUB_TABLES) drawTable(g, t);
   for (const b of HUB_BARRELS) drawBarrel(g, b);
+  for (const sp of HUB_SPOTS) {
+    if (sp.id === 'terminal') drawTerminal(g, sp.tile);
+    if (sp.id === 'chest') drawChest(g, sp.tile);
+  }
   for (const p of HUB_PEOPLE)
     if (p.kind === 'barkeeper') drawBarkeeper(g, p);
     else drawPerson(g, p);
