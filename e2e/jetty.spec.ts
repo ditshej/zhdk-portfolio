@@ -170,7 +170,7 @@ test('the menu entry back from the mirror garden puts the ghost at the end of th
   expect(dist(s.ghost, END)).toBeLessThan(0.1);
 });
 
-test('house 4 shows the jetty hint at its door and stays shut; house 2 and 5 still lead on', async ({
+test('house 4 shows the jetty hint at its door and stays shut; house 1 keeps its notice', async ({
   page,
 }) => {
   await page.goto('/#/entrance');
@@ -209,7 +209,9 @@ test('the jetty texts are German in German', async ({ page }) => {
   );
 });
 
-test('no console errors while jumping there and back', async ({ page }) => {
+test('no console errors while jumping there, coming back and walking to a house', async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -225,5 +227,34 @@ test('no console errors while jumping there and back', async ({ page }) => {
     .poll(() => room(page), { timeout: 20_000 })
     .toBe('mirror-garden');
   await page.keyboard.up('KeyA');
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('menu-exit').click();
+  await expect.poll(() => room(page)).toBe('entrance');
+  expect((await state(page)).onJetty).toBe(true);
+  await page.getByTestId('projects-button').click();
+  await page.locator('[data-pick="house:1"]').click();
+  await expect.poll(() => room(page), { timeout: 30_000 }).toBe('hub-optcg');
   expect(errors).toEqual([]);
 });
+
+// Back from the mirror garden the ghost stands on the deck; the list must lead ashore first.
+for (const [house, target] of [
+  [1, 'hub-optcg'],
+  [4, 'creativity'],
+] as const) {
+  test(`from the jetty, picking house ${house + 1} in the Projects list reaches ${target}`, async ({
+    page,
+  }) => {
+    await page.goto('/#/mirror-garden');
+    await expect.poll(() => room(page)).toBe('mirror-garden');
+    test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
+    await fast(page);
+    await page.getByTestId('menu-button').click();
+    await page.getByTestId('menu-exit').click();
+    await expect.poll(() => room(page)).toBe('entrance');
+    expect((await state(page)).onJetty).toBe(true);
+    await page.getByTestId('projects-button').click();
+    await page.locator(`[data-pick="house:${house}"]`).click();
+    await expect.poll(() => room(page), { timeout: 30_000 }).toBe(target);
+  });
+}

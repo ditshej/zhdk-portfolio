@@ -10,7 +10,7 @@ import {
   routeFromTo,
   routeToHouse,
 } from '../../core/garden';
-import { JETTY, jettyEnd, onJetty } from '../../core/jetty';
+import { JETTY, jettyEnd, jettyLanding, onJetty } from '../../core/jetty';
 import { seatPoint, STANDING, stepSit, type SitState } from '../../core/sit';
 import type { Room, RoomContext, RoomModule } from '../../core/room';
 import { FLOWER_SEED, HOUSES, PARK } from './config';
@@ -147,7 +147,11 @@ function createEntrance(): Room {
             if (tapped) {
               // A tap on a house or its sign: follow the paths to its door.
               const index = Number(tapped[1]);
-              const found = routeFromTo(layout, walker.pos, index);
+              // From the deck the ghost first walks ashore over the landing.
+              const landing = onJetty(walker.pos) ? jettyLanding() : null;
+              const found = landing
+                ? [landing, ...routeFromTo(layout, landing, index)]
+                : routeFromTo(layout, walker.pos, index);
               // A door with a room behind it: the last step leads through the door.
               const door = layout.houses[index];
               if (found.length > 0 && door?.targetRoom) found.push(door.door);
