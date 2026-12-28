@@ -1,5 +1,5 @@
 import { Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
-import type { ActionState, Point } from '../../core/actions';
+import type { ActionState } from '../../core/actions';
 import {
   canStand,
   doorNear,
@@ -7,46 +7,37 @@ import {
   groundHeightAround,
   WALKER_RADIUS,
   layoutPark,
-  moveWalker,
   routeFromTo,
   routeToHouse,
-  walkPath,
 } from '../../core/garden';
-import { houseCorners } from '../../core/camera';
-import { followRoute, type RouteProgress } from '../../core/follow';
-import { moveToWorld } from '../../core/iso';
+import { JETTY, jettyEnd, onJetty } from '../../core/jetty';
 import { seatPoint, STANDING, stepSit, type SitState } from '../../core/sit';
 import type { Room, RoomContext, RoomModule } from '../../core/room';
 import { FLOWER_SEED, HOUSES, PARK } from './config';
 import { createAmbient, prefersReducedMotion, type Ambient } from './ambient';
 import { createGhost } from './ghost';
-import { hidingHouses, hidingTrees } from '../../core/occlusion';
+import { hidingTrees } from '../../core/occlusion';
+import { createJumper } from './jump';
+import { createView, createWalker } from './walker';
 import {
   BENCH_SEAT_HEIGHT,
   applyShadowFlags,
   buildPark,
   createShadow,
   disposeTree,
-  setHouseOpacity,
   setSunShadows,
-  setTreeOpacity,
   SHADOW_Y,
 } from './scene';
 
-const SPEED = 4; // world units per second
-const FADE_OPACITY = 0.3; // a house or tree that hides the ghost
 const HOVER = 0.2; // the ghost floats above its shadow
 const BOB = 0.04;
 const SHADOW_RADIUS = 0.55;
-/** The camera keeps a house in view when the ghost is this close to its door. */
-const KEEP_REACH = 4;
 const PARK_EDGE_MARGIN = 1.4; // bush ring (0.3) plus the bush radius, plus a little
-const FADE_SPEED = 5; // opacity change per second
 const SIT_SPEED = 3; // blend per second between standing and sitting
 const SIT_SQUASH = 0.88; // the seated ghost is a little lower
 /** A door with a target room opens when the ghost is this close (less than the 0.9 of the spot in front of it). */
 const DOOR_OPEN_REACH = 0.6;
-const TURN = 14; // how fast the ghost turns to its walking direction
+const MIRROR_GARDEN = 'mirror-garden';
 
 /** Objects named `signpost*` in the scene (none since the projects overlay; guards against a return). */
 function countSignposts(root: Group | null): number {
@@ -64,15 +55,10 @@ function createEntrance(): Room {
   let ghost: Group | null = null;
   let marker: Mesh | null = null;
   let shadow: Mesh | null = null;
-  let pos: Point = layout.start;
-  let heading = layout.gate.rotationY;
-  let target: Point | null = null;
-  let keptHouse: number | null = null;
+  const walker = createWalker(layout, false);
+  const view = createView(layout);
+  const jumper = createJumper(layout, false, MIRROR_GARDEN);
   let nearHouse: number | null = null;
-  // Walking along the paths to a tapped house.
-  let route: Point[] | null = null;
-  let routeHouse: number | null = null;
-  let progress: RouteProgress = { index: 0 };
   let time = 0;
   let ambient: Ambient | null = null;
   let motionQuery: MediaQueryList | null = null;
@@ -83,35 +69,33 @@ function createEntrance(): Room {
   let ghostY = 0;
   let leaving = false;
   let shadowsOn = false;
-  const opacity = layout.houses.map(() => 1);
-  const treeOpacity = layout.trees.map(() => 1);
 
   return {
     mount(context) {
       ctx = context;
-      pos = layout.start;
-      opacity.fill(1);
-      treeOpacity.fill(1);
-      route = null;
-      routeHouse = null;
+      view.reset();
       sit = STANDING;
       sitBlend = 0;
       lastBench = null;
-      heading = layout.gate.rotationY;
       leaving = false;
+      walker.reset(layout.start, layout.gate.rotationY);
+      // Back from the mirror garden: climbing out of the pond at the end of the jetty.
+      const fromMirror = context.arrivedFrom === MIRROR_GARDEN;
+      if (fromMirror) walker.reset(jettyEnd(), Math.PI / 2);
       // Coming back from a project room: stand in front of its door, looking away from it.
       const from = layout.houses.find(
         (h) =>
           h.targetRoom !== undefined && h.targetRoom === context.arrivedFrom,
       );
       if (from) {
-        pos = from.approach;
-        heading = Math.atan2(
+        walker.pos = from.approach;
+        walker.heading = Math.atan2(
           from.approach.x - from.door.x,
           from.approach.z - from.door.z,
         );
       }
       garden = buildPark(layout);
+      jumper.mount(context, garden, fromMirror);
       ambient = createAmbient(layout, garden);
       garden.add(ambient.group);
       ambient.setEnabled(!prefersReducedMotion());
@@ -129,10 +113,10 @@ function createEntrance(): Room {
       marker.visible = false;
       shadow = createShadow();
       context.scene.add(garden, ghost, shadow, marker);
-      ghost.position.set(pos.x, 0, pos.z);
-      ghost.rotation.y = heading;
+      ghost.position.set(walker.pos.x, 0, walker.pos.z);
+      ghost.rotation.y = walker.heading;
       context.setCameraBounds(layout.plan.radius + PARK_EDGE_MARGIN);
-      context.setCameraFocus(pos, true);
+      context.setCameraFocus(walker.pos, true);
     },
 
     projects() {
@@ -150,76 +134,33 @@ function createEntrance(): Room {
     update(dt, actions: ActionState) {
       if (!ctx || !ghost || !marker || !shadow) return;
       time += dt;
-      const step = SPEED * dt;
-      const dir = moveToWorld(actions.move);
-      let want: Point | null = null;
-      target = actions.target;
-      const tapped = /^house:(\d+)$/.exec(actions.pick ?? '');
-      if (dir.x !== 0 || dir.z !== 0 || actions.cancel) {
-        // Keyboard input cancels a route.
-        route = null;
-        routeHouse = null;
-      } else if (tapped) {
-        // A tap on a house or its sign: follow the paths to its door.
-        const index = Number(tapped[1]);
-        const found = routeFromTo(layout, pos, index);
-        ctx.clearTarget();
-        target = null;
-        // A door with a room behind it: the last step leads through the door.
-        const door = layout.houses[index];
-        if (found.length > 0 && door?.targetRoom) found.push(door.door);
-        route = found.length > 0 ? found : null;
-        routeHouse = route ? index : null;
-        progress = { index: 0 };
-      } else if (actions.target) {
-        // A tap on the ground: walk around trees, bushes and houses to it
-        // (or to the nearest point that can be reached).
-        const found = walkPath(layout, pos, actions.target);
-        ctx.clearTarget();
-        target = null;
-        route = found.length > 0 ? found : null;
-        routeHouse = null;
-        progress = { index: 0 };
+      const c = ctx;
+      const frame = jumper.update(c, dt, walker, actions);
+      if (frame.jumping) {
+        // In the air: no walking until the room is left.
+        walker.stop();
       }
-      if (dir.x !== 0 || dir.z !== 0) {
-        // Keyboard movement wins over a pending target.
-        ctx.clearTarget();
-        target = null;
-        want = { x: pos.x + dir.x * step, z: pos.z + dir.z * step };
-      } else if (route) {
-        const next = followRoute(route, progress, pos, step);
-        progress = next.progress;
-        want = next.want;
-        if (!want) {
-          route = null;
-          routeHouse = null;
-        }
-      }
-      if (want) {
-        const next = moveWalker(layout, pos, want);
-        const moved = Math.hypot(next.x - pos.x, next.z - pos.z);
-        if (moved > 1e-4) {
-          const goal = Math.atan2(next.x - pos.x, next.z - pos.z);
-          const diff = Math.atan2(
-            Math.sin(goal - heading),
-            Math.cos(goal - heading),
-          );
-          heading += diff * Math.min(1, TURN * dt);
-        }
-        // Blocked by a wall or a tree: give up on the target instead of pushing on.
-        if ((target || route) && moved < step * 0.1) {
-          ctx.clearTarget();
-          target = null;
-          route = null;
-          routeHouse = null;
-        }
-        pos = next;
-      }
+      const moving = frame.jumping
+        ? false
+        : walker.advance(c, dt, actions, (pick) => {
+            const tapped = /^house:(\d+)$/.exec(pick);
+            if (tapped) {
+              // A tap on a house or its sign: follow the paths to its door.
+              const index = Number(tapped[1]);
+              const found = routeFromTo(layout, walker.pos, index);
+              // A door with a room behind it: the last step leads through the door.
+              const door = layout.houses[index];
+              if (found.length > 0 && door?.targetRoom) found.push(door.door);
+              return { route: found, house: index };
+            }
+            return jumper.pick(pick, walker);
+          });
+      const pos = walker.pos;
 
       // Standing still at a bench sits down; the next input stands up again.
       const input =
-        want !== null ||
-        route !== null ||
+        moving ||
+        walker.route !== null ||
         actions.target !== null ||
         actions.pick !== null ||
         actions.interact ||
@@ -232,14 +173,17 @@ function createEntrance(): Room {
       const bench = sit.bench !== null ? PARK.benches[sit.bench] : undefined;
       if (bench && sit.seated) lastBench = bench;
 
-      // On a hill the ghost and its shadow follow the dome surface.
+      // On a hill the ghost and its shadow follow the dome surface; on the jetty, the deck.
+      const floor = (radius: number) =>
+        Math.max(
+          groundHeightAround(layout, pos, radius),
+          onJetty(pos) ? JETTY.deck : 0,
+        );
       ghostY =
-        groundHeightAround(layout, pos, WALKER_RADIUS) +
-        HOVER +
-        BOB * Math.sin(time * 4);
+        floor(WALKER_RADIUS) + HOVER + BOB * Math.sin(time * 4) + frame.lift;
       let shownX = pos.x;
       let shownZ = pos.z;
-      let shownHeading = heading;
+      let shownHeading = walker.heading;
       if (lastBench && sitBlend > 0) {
         const seat = seatPoint(lastBench);
         const k = sitBlend * sitBlend * (3 - 2 * sitBlend);
@@ -248,22 +192,28 @@ function createEntrance(): Room {
         ghostY += (BENCH_SEAT_HEIGHT - ghostY) * k;
         shownHeading +=
           Math.atan2(
-            Math.sin(lastBench.rotationY - heading),
-            Math.cos(lastBench.rotationY - heading),
+            Math.sin(lastBench.rotationY - walker.heading),
+            Math.cos(lastBench.rotationY - walker.heading),
           ) * k;
         ghost.scale.y = 1 - (1 - SIT_SQUASH) * k;
       } else {
         ghost.scale.y = 1;
       }
+      if (frame.pose) {
+        shownX = frame.pose.x;
+        shownZ = frame.pose.z;
+        ghostY = frame.pose.y;
+        shownHeading = frame.pose.heading;
+      }
       ghost.position.set(shownX, ghostY, shownZ);
-      shadow.position.set(
-        shownX,
-        SHADOW_Y + groundHeightAround(layout, pos, SHADOW_RADIUS),
-        shownZ,
-      );
+      // The ghost's shadow stays on the deck and does not follow it into the water.
+      shadow.visible = !frame.jumping && frame.lift === 0;
+      shadow.position.set(shownX, SHADOW_Y + floor(SHADOW_RADIUS), shownZ);
       ghost.rotation.y = shownHeading;
-      const goal = route ? (route[route.length - 1] ?? null) : target;
-      marker.visible = goal !== null;
+      const goal = walker.route
+        ? (walker.route[walker.route.length - 1] ?? null)
+        : walker.target;
+      marker.visible = goal !== null && !frame.jumping;
       if (goal) marker.position.set(goal.x, 0.06, goal.z);
 
       // Door hint: shown only while the ghost stands at a door. The door stays closed.
@@ -275,7 +225,7 @@ function createEntrance(): Room {
         // Only a closed door shows the notice; a door with a room opens instead.
         ctx.setNotice(
           spec && !spec.targetRoom
-            ? [spec.titleKey, 'entrance.doorClosed']
+            ? [spec.titleKey, spec.doorHintKey ?? 'entrance.doorClosed']
             : null,
         );
       }
@@ -285,29 +235,7 @@ function createEntrance(): Room {
         ctx.clearTarget();
         ctx.goTo(opened.targetRoom);
       }
-      // A house close to the ghost stays fully in view, even past the park edge.
-      const close = doorNear(layout, pos, KEEP_REACH);
-      if ((close?.index ?? null) !== keptHouse) {
-        keptHouse = close?.index ?? null;
-        ctx.setCameraKeep(close ? houseCorners(close) : null);
-      }
-      // Houses and trees between the camera and the ghost fade out, then fade back in.
-      const fade = (
-        levels: number[],
-        hiding: readonly number[],
-        apply: (root: Group, i: number, o: number) => void,
-      ) =>
-        levels.forEach((o, i) => {
-          const goal = hiding.includes(i) ? FADE_OPACITY : 1;
-          const next =
-            o +
-            Math.sign(goal - o) * Math.min(Math.abs(goal - o), FADE_SPEED * dt);
-          if (next === o || !garden) return;
-          levels[i] = next;
-          apply(garden, i, next);
-        });
-      fade(opacity, hidingHouses(layout.houses, pos), setHouseOpacity);
-      fade(treeOpacity, hidingTrees(layout.trees, pos), setTreeOpacity);
+      view.update(ctx, garden, dt, pos);
       ambient?.update(time);
       ctx.setCameraFocus(pos);
     },
@@ -316,11 +244,11 @@ function createEntrance(): Room {
     ...(import.meta.env.DEV || import.meta.env.MODE === 'e2e'
       ? {
           teleport(point) {
-            if (!canStand(layout, point))
+            if (!canStand(layout, point) && !onJetty(point))
               throw new Error('teleport: cannot stand there');
-            pos = point;
-            target = null;
-            ctx?.setCameraFocus(pos, true);
+            walker.pos = point;
+            walker.stop();
+            ctx?.setCameraFocus(point, true);
           },
         }
       : {}),
@@ -335,16 +263,16 @@ function createEntrance(): Room {
       motionQuery?.removeEventListener('change', onMotionChange);
       motionQuery = null;
       ambient = null;
-      route = null;
-      routeHouse = null;
+      jumper.unmount();
+      walker.stop();
       garden = ghost = shadow = marker = null;
       ctx = null;
-      target = null;
       nearHouse = null;
-      keptHouse = null;
     },
 
     debugState() {
+      const pos = walker.pos;
+      const { route, routeHouse, target } = walker;
       return {
         ghost: { x: pos.x, z: pos.z },
         ghostY,
@@ -353,9 +281,12 @@ function createEntrance(): Room {
         // Where a tap on the ground leads (end of the walked path), or null.
         target: route && routeHouse === null ? (route.at(-1) ?? null) : target,
         nearHouse,
-        houseOpacity: [...opacity],
-        treeOpacity: [...treeOpacity],
+        houseOpacity: [...view.opacity],
+        treeOpacity: [...view.treeOpacity],
         routeHouse,
+        jump: jumper.state(),
+        onJetty: onJetty(pos),
+        jettyEnd: jettyEnd(),
         signpostCount: countSignposts(garden),
         ambient: ambient?.enabled ?? false,
         sunShadow: shadowsOn,

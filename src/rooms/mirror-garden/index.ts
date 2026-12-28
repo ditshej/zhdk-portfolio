@@ -1,26 +1,15 @@
 import { Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import type { ActionState, Point } from '../../core/actions';
-import { houseCorners } from '../../core/camera';
-import { followRoute, type RouteProgress } from '../../core/follow';
 import {
   canStand,
-  doorNear,
   groundHeight,
   groundHeightAround,
   layoutPark,
-  walkPath,
   WALKER_RADIUS,
 } from '../../core/garden';
-import { moveToWorld } from '../../core/iso';
-import {
-  JETTY,
-  jettyEnd,
-  jettyLanding,
-  moveWithJetty,
-  onJetty,
-} from '../../core/jetty';
+import { JETTY, jettyEnd, jettyLanding, onJetty } from '../../core/jetty';
 import { mirrorLayout } from '../../core/mirror';
-import { hidingHouses, hidingTrees } from '../../core/occlusion';
+import { hidingHouses } from '../../core/occlusion';
 import type { Room, RoomContext, RoomModule } from '../../core/room';
 import {
   createAmbient,
@@ -35,27 +24,21 @@ import {
   buildPark,
   createShadow,
   disposeTree,
-  setHouseOpacity,
   setSunShadows,
-  setTreeOpacity,
   SHADOW_Y,
 } from '../entrance/scene';
+import { createJumper } from '../entrance/jump';
+import { createView, createWalker } from '../entrance/walker';
 import {
   addWindows,
-  buildJetty,
   buildLanterns,
   createFireflies,
   type Fireflies,
 } from './night';
 
-const SPEED = 4; // world units per second, as in the entrance garden
-const FADE_OPACITY = 0.3; // a house or tree that hides the ghost
-const FADE_SPEED = 5; // opacity change per second
 const HOVER = 0.2; // the ghost floats above its shadow
 const BOB = 0.04;
 const SHADOW_RADIUS = 0.55;
-const TURN = 14; // how fast the ghost turns to its walking direction
-const KEEP_REACH = 4; // the camera keeps a house in view when the ghost is this close to its door
 const PARK_EDGE_MARGIN = 1.4;
 const MIRRORED = true;
 
@@ -65,6 +48,10 @@ function createMirrorGarden(): Room {
   const layout = mirrorLayout(layoutPark(PARK, HOUSES, FLOWER_SEED));
   const start = jettyEnd(MIRRORED);
   const landing = jettyLanding(MIRRORED);
+  const facing = Math.atan2(landing.x - start.x, landing.z - start.z);
+  const walker = createWalker(layout, MIRRORED);
+  const view = createView(layout);
+  const jumper = createJumper(layout, MIRRORED, 'entrance');
   let ctx: RoomContext | null = null;
   let garden: Group | null = null;
   let ghost: Group | null = null;
@@ -73,17 +60,9 @@ function createMirrorGarden(): Room {
   let ambient: Ambient | null = null;
   let fireflies: Fireflies | null = null;
   let motionQuery: MediaQueryList | null = null;
-  let pos: Point = start;
-  let heading = Math.atan2(landing.x - start.x, landing.z - start.z);
-  let target: Point | null = null;
-  let route: Point[] | null = null;
-  let progress: RouteProgress = { index: 0 };
-  let keptHouse: number | null = null;
   let time = 0;
   let ghostY = 0;
   let shadowsOn = false;
-  const opacity = layout.houses.map(() => 1);
-  const treeOpacity = layout.trees.map(() => 1);
   const motion = () => !prefersReducedMotion();
   const onMotionChange = () => ambient?.setEnabled(motion());
 
@@ -96,16 +75,13 @@ function createMirrorGarden(): Room {
   return {
     mount(context) {
       ctx = context;
-      pos = start;
-      heading = Math.atan2(landing.x - start.x, landing.z - start.z);
-      target = null;
-      route = null;
-      keptHouse = null;
-      opacity.fill(1);
-      treeOpacity.fill(1);
+      walker.reset(start, facing);
+      view.reset();
       garden = buildPark(layout, NIGHT, MIRRORED);
       addWindows(garden, layout);
-      garden.add(buildJetty(), buildLanterns(layout));
+      garden.add(buildLanterns(layout));
+      // Coming over the pond from the entrance garden: climbing out at the end of the jetty.
+      jumper.mount(context, garden, context.arrivedFrom === 'entrance');
       ambient = createAmbient(layout, garden, {
         butterflies: false,
         ringColor: NIGHT_TOKENS.pondRing,
@@ -128,11 +104,11 @@ function createMirrorGarden(): Room {
       marker.visible = false;
       shadow = createShadow();
       context.scene.add(garden, ghost, shadow, marker);
-      ghost.position.set(pos.x, JETTY.deck + HOVER, pos.z);
-      ghost.rotation.y = heading;
+      ghost.position.set(start.x, JETTY.deck + HOVER, start.z);
+      ghost.rotation.y = facing;
       context.setBackground(NIGHT_TOKENS.sky);
       context.setCameraBounds(layout.plan.radius + PARK_EDGE_MARGIN);
-      context.setCameraFocus(pos, true);
+      context.setCameraFocus(start, true);
     },
 
     setShadows(on) {
@@ -143,86 +119,36 @@ function createMirrorGarden(): Room {
     update(dt, actions: ActionState) {
       if (!ctx || !ghost || !marker || !shadow) return;
       time += dt;
-      const step = SPEED * dt;
-      const dir = moveToWorld(actions.move);
-      let want: Point | null = null;
-      target = actions.target;
-      if (dir.x !== 0 || dir.z !== 0 || actions.cancel) {
-        route = null;
-      } else if (actions.target) {
-        // A tap on the ground: over the jetty to land first, then around the obstacles.
-        const from = onJetty(pos, MIRRORED) ? landing : pos;
-        const found = walkPath(layout, from, actions.target);
-        ctx.clearTarget();
-        target = null;
-        const full = from === pos ? found : [landing, ...found];
-        route = full.length > 0 ? full : null;
-        progress = { index: 0 };
-      }
-      if (dir.x !== 0 || dir.z !== 0) {
-        ctx.clearTarget();
-        target = null;
-        want = { x: pos.x + dir.x * step, z: pos.z + dir.z * step };
-      } else if (route) {
-        const next = followRoute(route, progress, pos, step);
-        progress = next.progress;
-        want = next.want;
-        if (!want) route = null;
-      }
-      if (want) {
-        const next = moveWithJetty(layout, pos, want, MIRRORED);
-        const moved = Math.hypot(next.x - pos.x, next.z - pos.z);
-        if (moved > 1e-4) {
-          const goal = Math.atan2(next.x - pos.x, next.z - pos.z);
-          const diff = Math.atan2(
-            Math.sin(goal - heading),
-            Math.cos(goal - heading),
-          );
-          heading += diff * Math.min(1, TURN * dt);
-        }
-        // Blocked by a wall or a tree: give up on the route instead of pushing on.
-        if (route && moved < step * 0.1) {
-          route = null;
-        }
-        pos = next;
-      }
+      const frame = jumper.update(ctx, dt, walker, actions);
+      if (frame.jumping) walker.stop();
+      else
+        walker.advance(ctx, dt, actions, (pick) => jumper.pick(pick, walker));
+      const pos = walker.pos;
 
-      ghostY = groundAt(pos, WALKER_RADIUS) + HOVER + BOB * Math.sin(time * 4);
-      ghost.position.set(pos.x, ghostY, pos.z);
-      ghost.rotation.y = heading;
+      ghostY =
+        groundAt(pos, WALKER_RADIUS) +
+        HOVER +
+        BOB * Math.sin(time * 4) +
+        frame.lift;
+      const shownX = frame.pose?.x ?? pos.x;
+      const shownZ = frame.pose?.z ?? pos.z;
+      if (frame.pose) ghostY = frame.pose.y;
+      ghost.position.set(shownX, ghostY, shownZ);
+      ghost.rotation.y = frame.pose?.heading ?? walker.heading;
+      // The shadow stays on the deck and does not follow the ghost into the water.
+      shadow.visible = !frame.jumping && frame.lift === 0;
       shadow.position.set(
-        pos.x,
+        shownX,
         SHADOW_Y + groundAt(pos, SHADOW_RADIUS),
-        pos.z,
+        shownZ,
       );
-      const goal = route ? (route[route.length - 1] ?? null) : target;
-      marker.visible = goal !== null;
+      const goal = walker.route
+        ? (walker.route[walker.route.length - 1] ?? null)
+        : walker.target;
+      marker.visible = goal !== null && !frame.jumping;
       if (goal) marker.position.set(goal.x, 0.06, goal.z);
 
-      // A house close to the ghost stays fully in view, even past the park edge.
-      const close = doorNear(layout, pos, KEEP_REACH);
-      if ((close?.index ?? null) !== keptHouse) {
-        keptHouse = close?.index ?? null;
-        ctx.setCameraKeep(close ? houseCorners(close) : null);
-      }
-      // Houses and trees between the camera and the ghost fade out, then fade back in.
-      const fade = (
-        levels: number[],
-        hiding: readonly number[],
-        apply: (root: Group, i: number, o: number) => void,
-      ) =>
-        levels.forEach((o, i) => {
-          const goalOpacity = hiding.includes(i) ? FADE_OPACITY : 1;
-          const next =
-            o +
-            Math.sign(goalOpacity - o) *
-              Math.min(Math.abs(goalOpacity - o), FADE_SPEED * dt);
-          if (next === o || !garden) return;
-          levels[i] = next;
-          apply(garden, i, next);
-        });
-      fade(opacity, hidingHouses(layout.houses, pos), setHouseOpacity);
-      fade(treeOpacity, hidingTrees(layout.trees, pos), setTreeOpacity);
+      view.update(ctx, garden, dt, pos);
       ambient?.update(time);
       fireflies?.update(time, motion());
       ctx.setCameraFocus(pos);
@@ -234,10 +160,9 @@ function createMirrorGarden(): Room {
           teleport(point) {
             if (!canStand(layout, point) && !onJetty(point, MIRRORED))
               throw new Error('teleport: cannot stand there');
-            pos = point;
-            target = null;
-            route = null;
-            ctx?.setCameraFocus(pos, true);
+            walker.pos = point;
+            walker.stop();
+            ctx?.setCameraFocus(point, true);
           },
         }
       : {}),
@@ -254,14 +179,14 @@ function createMirrorGarden(): Room {
       motionQuery = null;
       ambient = null;
       fireflies = null;
-      route = null;
+      jumper.unmount();
+      walker.stop();
       garden = ghost = shadow = marker = null;
       ctx = null;
-      target = null;
-      keptHouse = null;
     },
 
     debugState() {
+      const pos = walker.pos;
       return {
         night: true,
         mirrored: MIRRORED,
@@ -270,8 +195,10 @@ function createMirrorGarden(): Room {
         groundY: groundHeight(layout, pos),
         onJetty: onJetty(pos, MIRRORED),
         jettyEnd: start,
-        houseOpacity: [...opacity],
-        treeOpacity: [...treeOpacity],
+        jump: jumper.state(),
+        target: walker.route ? (walker.route.at(-1) ?? null) : walker.target,
+        houseOpacity: [...view.opacity],
+        treeOpacity: [...view.treeOpacity],
         houses: layout.houses.map((h) => ({
           title: h.titleKey,
           x: h.x,

@@ -469,3 +469,13 @@ canvas {
   margin: 0 0 0.5rem;
   font-size: 1.15rem;
 }
+
+/* Dark veil for the jump into the pond (fade out and in). */
+.veil {
+  position: fixed;
+  inset: 0;
+  background: #0e0820;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 6;
+}

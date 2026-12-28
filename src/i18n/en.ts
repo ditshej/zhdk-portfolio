@@ -47,6 +47,8 @@ export const en = {
   'house.project4.title': 'Project 4',
   'house.project5.title': 'Project 5',
   'entrance.doorClosed': 'Opening soon',
+  'entrance.doorJetty': 'This door stays shut. Try the jetty at the pond.',
+  'jetty.jump': 'Jump',
   'hud.hint': 'Move: WASD or arrow keys · Tap/click the floor: set target',
   'hud.hintTalk':
     'Move: WASD or arrow keys · E/Enter/Space: talk · C/Esc: close',
