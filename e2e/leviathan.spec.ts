@@ -127,16 +127,23 @@ test.describe('leviathan room', () => {
   test('walking into the hut leads back to house no. 1', async ({ page }) => {
     const start = await state(page);
     const entrance = 'entrance';
-    // Turn round (slowly), then walk to the door.
-    await page.evaluate(() => window.__game?.setTimeScale(0.25));
+    // Turn round. The page checks the angle in every frame, so the key is
+    // released at once when the angle is reached, however slow the frames are.
     await page.keyboard.down('KeyA');
-    await expect
-      .poll(
-        async () => Math.abs((await state(page)).angle + (3 * Math.PI) / 4),
-        // Poll often: the turn must stop close to the wanted angle.
-        { timeout: 15_000, intervals: [20] },
-      )
-      .toBeLessThan(0.1);
+    await page.evaluate(async () => {
+      const target = (-3 * Math.PI) / 4;
+      const game = window.__game;
+      if (!game) throw new Error('no game hook');
+      game.setTimeScale(0.5);
+      const off = () => {
+        const a = (game.state() as { angle: number }).angle;
+        return Math.abs(Math.atan2(Math.sin(target - a), Math.cos(target - a)));
+      };
+      // Scale 0.5 turns about 0.95 rad/s: at most 0.1 rad per frame.
+      while (off() > 0.1) await new Promise((r) => requestAnimationFrame(r));
+      // Freeze the game until the key is released: no more turning.
+      game.setTimeScale(0);
+    });
     await page.keyboard.up('KeyA');
     await page.evaluate(() => window.__game?.setTimeScale(4));
     await page.keyboard.down('KeyW');
