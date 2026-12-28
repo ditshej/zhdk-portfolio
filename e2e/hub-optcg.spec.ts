@@ -464,11 +464,13 @@ test.describe('people and the text box', () => {
       const r = document.querySelector('canvas')?.getBoundingClientRect();
       if (!r) return 0;
       // Light floor tiles in the upper left of the room; the artifact was near black.
+      // The screenshot may have more pixels than the page has CSS pixels (device pixel ratio).
+      const k = img.width / window.innerWidth;
       let max = 0;
       for (let dy = 0.2; dy < 0.36; dy += 0.02) {
         const d = ctx.getImageData(
-          Math.round(r.left + r.width * 0.3),
-          Math.round(r.top + r.height * dy),
+          Math.round((r.left + r.width * 0.3) * k),
+          Math.round((r.top + r.height * dy) * k),
           1,
           1,
         ).data;
