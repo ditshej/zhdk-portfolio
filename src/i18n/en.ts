@@ -41,7 +41,7 @@ export const en = {
   'hub.spot.chest.text': 'The project is online. Open it in a new tab.',
   'hub.card.link': 'hub.optcg.ch',
   'hub.card.close': 'Close',
-  'house.project1.title': 'Project 1',
+  'house.project1.title': 'Leviathan',
   'house.project2.title': 'Project 2',
   'house.project3.title': 'Project 3',
   'house.project4.title': 'Project 4',
@@ -79,4 +79,8 @@ export const en = {
   'creativity.walkLeft': 'Walk back',
   'creativity.walkRight': 'Walk forward',
   'creativity.hintOpen': 'E / Enter / Space or tap to open',
+  'room.leviathan.title': 'Leviathan',
+  'room.leviathan.back': 'Back to the entrance garden',
+  'leviathan.hint': 'Walk: W/S or ↑/↓ · Turn: A/D or ←/→',
+  'leviathan.hintTouch': 'Buttons for walking and turning follow soon',
 };
