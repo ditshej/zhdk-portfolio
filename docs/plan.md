@@ -315,3 +315,75 @@ Unit tests (Vitest) for `src/core`, browser tests (Playwright, all projects) for
 4. **Placeholder spots** with the card. Criterion 11. Waits for 1.
 
 Every pull request over about 300 lines also gets a review by Elrond.
+
+---
+
+# Feature plan: room "Reset" (round stone room, 2D from above)
+
+Status: **accepted** (owner, 2026-12-28, DIT-1062, plan revision 8).
+
+## Goal
+
+A new room: a round stone room with torches on the walls, like the first room you enter in an adventure. The character is seen from above. Three companions stand in the room. This plan builds **only the room**. The story (texts, dialogues, puzzles) is content and comes later in its own plan; the owner's Ink story is not finished yet.
+
+## Decided
+
+- **Room id:** `reset`, URL `#/reset` (English, independent of the locale). Title key `room.reset.title` (EN/DE).
+- **Entry:** house 3 in the entrance garden gets `targetRoom: 'reset'` (`src/rooms/entrance/config.ts`) and the title "Reset" (`house.project3.title`, also in the projects list). The other houses do not change.
+- **Tech:** room module `src/rooms/reset/` on the existing core (Three.js, TypeScript, actions instead of keys). Pure logic (movement in the circle, obstacles, paths, camera) in `src/core/` with unit tests.
+- **View:** 2D from above (orthographic camera looking straight down). The room is a real circle.
+- **Camera:** follows the character smoothly (no jumps). It stays in the room: outside the wall the screen shows only as much darkness as it needs.
+- **Look:** round shapes, no pixel look. Stone floor and stone wall, torches with warm light.
+- **Colours:** like prototype 3 "torch night": dark room, warm circles of torch light, no daylight.
+- **Display style:** version C "pop-up (layers)": a few large paper layers with soft shadows, the centre lies lower. Calm, easy to read, few parts. Characters and objects are flat paper shapes.
+- **Controlled character:** the ghost (as in the entrance garden), seen from above, with the coral ring. As a sign of the cheeky dwarf woman of the story it holds a **small dagger**.
+- **Companions**, near the centre of the room, flat paper shapes, no objects:
+  - **Aldir**, a half-elf from the north (tall, slim, pointed ears).
+  - **the dwarf** (broad, beard).
+  - **the halfling** (small, round).
+  - They are obstacles: the character walks around them.
+- **Room elements:** large round room with a vaulted ceiling; torches symmetric at equal angles (8 places), but **one torch is missing**; a **large passage**, wide enough for a wagon; to its left, high on the wall, a **shaft**, **visible from the start**.
+- **Controls:** WASD/arrows move; click/tap on the floor walks there around obstacles (desktop and phone). The wall is a limit; the character never leaves the circle and slides along the wall. E/Enter/Space and C/Escape are wired as actions but show no texts yet (comes with the content).
+- **Way back:** walking into the large passage leads back to the entrance garden; the ghost stands at the `approach` of house 3. Also a menu entry back (`RoomModule.exitTo`, as in `hub-optcg`). Escape stays "cancel", not "leave the room".
+- **Spots for later:** the three companions, the gap of the missing torch, the shaft and the passage are named spots (position, radius) in `src/rooms/reset/config.ts`, without text: `aldir`, `dwarf`, `halfling`, `missingTorch`, `shaft`, `passage`.
+- **No made-up objects:** bow, staff, shield, rug, barrel and crates from the prototypes are not built.
+- **Shadow question:** not asked in this room; the light circles are painted, no real shadows.
+- **Languages:** all new texts (room title, house title) EN/DE (type check).
+
+## Non-goals
+
+- Story and content: texts, dialogues, voice, awakening scene, puzzles, Ink engine.
+- Further rooms (tavern, gold room, dragon), glasses (neon mode).
+- Changes to the other houses.
+- Deploy to the server.
+
+## Risks
+
+- **Phone performance:** real point lights for the torches are expensive. So the light is painted soft circles (textures/shader), not 8 point lights.
+- **Path finding in the circle:** reuse A* from `src/core/pathfind.ts` (grid over the circle), do not build a new one.
+
+## Acceptance criteria (checked automatically)
+
+Unit tests (Vitest, `src/core`, gate 80 %):
+
+1. Movement: a position outside the circle (minus the character radius) is put back on the edge; the character slides along the wall instead of stopping.
+2. Obstacles: the character cannot walk into a companion (distance ≥ sum of the radii).
+3. Path: a click behind a companion gives a path that crosses no companion and not the wall; a click outside the circle aims at the nearest point inside.
+4. Camera: follows the character smoothly; the picture centre is limited so the room edge never comes further into the picture than needed.
+5. Config: 8 torch places at equal angles, exactly one empty; the shaft lies left of the passage; all spots lie inside the circle.
+
+Browser tests (Playwright: Chromium, Firefox, WebKit, phone):
+
+6. In the entrance garden, tap house 3 (or choose it in the projects list): the ghost walks to the door, then `#/reset` is active and `window.__game.state()` reports the room `reset`.
+7. In the room, holding W/Arrow up moves the character; holding one direction for long, the character stays in the circle (position polled).
+8. Click/tap on the floor behind a companion: the character arrives there (polled) without overlapping a companion.
+9. Walking into the large passage, and the menu entry back: the room `entrance` is active, the ghost stands in front of house 3.
+10. The other houses behave as before.
+11. Languages DE/EN: room title "Reset" and house title in both languages; `de.ts` has the same keys as `en.ts` (type check).
+12. Screenshot of the room (desktop and phone) on the task: circle, 7 torches with a gap, passage, shaft, three companions, ghost with dagger and coral ring.
+
+Also: CI job `quality` green; `CLAUDE.md` describes the new room briefly (structure section).
+
+## Tasks
+
+One task for Gimli, one pull request (room module, core logic, door of house 3, i18n, tests, `CLAUDE.md`). Over about 300 lines also a review by Elrond.
