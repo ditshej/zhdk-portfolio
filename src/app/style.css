@@ -417,6 +417,13 @@ canvas {
   z-index: 5;
 }
 
+/* Walk buttons only on touch devices; desktop uses the keys. */
+@media not (pointer: coarse) {
+  .sphere-walk {
+    display: none;
+  }
+}
+
 .sphere-btn {
   min-width: 64px;
   min-height: 64px;

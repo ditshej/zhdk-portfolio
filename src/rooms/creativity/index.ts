@@ -302,4 +302,7 @@ export const creativity: RoomModule = {
   id: 'creativity',
   titleKey: 'room.creativity.title',
   create: () => createSphereRoom(SPIRAL_VARIANT),
+  shadows: false,
+  hintKey: 'creativity.hint',
+  hintTouchKey: 'creativity.hintTouch',
 };

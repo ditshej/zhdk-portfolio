@@ -67,19 +67,60 @@ test.describe('creativity room', () => {
     expect(after.ghost.x).toBe(0);
   });
 
-  test('two walk buttons are visible and turn the sphere', async ({ page }) => {
+  test('two walk buttons are visible and turn the sphere (touch)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'touch devices only');
     await expect(page.getByTestId('walk-left')).toBeVisible();
     const button = page.getByTestId('walk-right');
     await expect(button).toBeVisible();
     const before = await state(page);
     const box = await button.boundingBox();
     if (!box) throw new Error('no box');
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
+    const point = {
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+      id: 1,
+    };
+    // A real touch held down (a plain tap releases before a frame is drawn).
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [point],
+    });
     await expect
       .poll(async () => (await state(page)).angle)
       .toBeGreaterThan(before.angle + 0.1);
-    await page.mouse.up();
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+  });
+
+  test('the walk buttons are hidden on desktop, the glasses button stays', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'desktop only');
+    await expect(page.getByTestId('walk-left')).toBeHidden();
+    await expect(page.getByTestId('walk-right')).toBeHidden();
+    await expect(page.getByTestId('glasses-toggle')).toBeVisible();
+  });
+
+  test('the bottom hint is the room hint, not the entrance one', async ({
+    page,
+    isMobile,
+  }) => {
+    const hint = page.locator('.hint');
+    if (isMobile) await expect(hint).toContainText('Tap an element');
+    else await expect(hint).toContainText('A/D');
+    await expect(hint).not.toContainText('floor');
+  });
+
+  test('the shadow question is not asked here', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'touch devices only');
+    await expect(page.getByTestId('shadow-hint')).toBeHidden();
   });
 
   test('interact opens a panel, Escape closes it', async ({ page }) => {
@@ -87,6 +128,7 @@ test.describe('creativity room', () => {
     await expect.poll(async () => (await state(page)).nearItem).toBe('item1');
     await page.keyboard.press('KeyE');
     await expect(page.getByTestId('item-panel')).toBeVisible();
+    await expect(page.getByTestId('item-panel-close')).toBeFocused();
     expect((await state(page)).panel).toBe('item1');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('item-panel')).toBeHidden();

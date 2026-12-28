@@ -107,7 +107,7 @@ function syncRoomFromHash(): void {
   if (roomIdFromHash(window.location.hash) !== room.id) {
     history.replaceState(null, '', hashForRoom(room.id));
   }
-  if (askShadows && room.pixelView !== true) shadowHint.show();
+  if (askShadows && room.shadows !== false) shadowHint.show();
   else shadowHint.hide();
   menu.render();
   projects.render();

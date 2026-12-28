@@ -69,6 +69,9 @@ export const en = {
   'creativity.item4.text':
     'A made-up note about building things that may fall over. Real content follows later.',
   'creativity.close': 'Close',
+  'creativity.hint':
+    'Walk: A/D or ←/→ · E: open · G: glasses · Tap an element: walk there',
+  'creativity.hintTouch': 'Tap an element to walk there · buttons: walk',
   'creativity.walkLeft': 'Walk back',
   'creativity.walkRight': 'Walk forward',
   'creativity.hintOpen': 'E / Enter / Space or tap to open',

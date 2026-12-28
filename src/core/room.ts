@@ -80,6 +80,11 @@ export interface RoomModule {
   create(): Room;
   /** Handheld picture (160×144 game pixels, whole-number scale, calm border) instead of the full window. */
   pixelView?: boolean;
+  /** `false`: the room has no shadows, so the shadow question is not asked there. Default: asked. */
+  shadows?: boolean;
+  /** Own hint texts for the bottom line (desktop / touch) instead of the entrance ones. */
+  hintKey?: TranslationKey;
+  hintTouchKey?: TranslationKey;
   /** Menu entry that leads out of the room: target room id and label key. */
   exitTo?: { room: string; labelKey: TranslationKey };
 }

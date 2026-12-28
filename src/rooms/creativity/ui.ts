@@ -5,9 +5,9 @@ export interface SphereUi {
   openPanel(titleKey: TranslationKey, textKey: TranslationKey): void;
   closePanel(): void;
   readonly panelOpen: boolean;
-  /** Updates the texts after a language change. */
   /** Shows the glasses button as on or off. */
   setGlasses(on: boolean): void;
+  /** Updates the texts after a language change. */
   relabel(): void;
   dispose(): void;
 }
@@ -87,10 +87,20 @@ export function createSphereUi(
       body.textContent = text(keys.text);
     }
   };
+  let previousFocus: HTMLElement | null = null;
   const closePanel = () => {
     if (panel.hidden) return;
+    const hadFocus = panel.contains(document.activeElement);
+    const back = previousFocus;
+    previousFocus = null;
     panel.hidden = true;
     keys = null;
+    if (hadFocus) {
+      if (back?.isConnected && !panel.contains(back))
+        back.focus({ preventScroll: true });
+      else if (document.activeElement instanceof HTMLElement)
+        document.activeElement.blur();
+    }
     onClosed();
   };
   close.addEventListener('click', closePanel);
@@ -100,7 +110,12 @@ export function createSphereUi(
     openPanel(titleKey, textKey) {
       keys = { title: titleKey, text: textKey };
       relabel();
+      if (panel.hidden) {
+        const active = document.activeElement;
+        previousFocus = active instanceof HTMLElement ? active : null;
+      }
       panel.hidden = false;
+      close.focus({ preventScroll: true });
     },
     closePanel,
     get panelOpen() {

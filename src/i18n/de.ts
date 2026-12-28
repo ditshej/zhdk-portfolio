@@ -72,6 +72,10 @@ export const de: Messages = {
   'creativity.item4.text':
     'Eine erfundene Notiz über Dinge bauen, die umfallen dürfen. Der echte Inhalt folgt später.',
   'creativity.close': 'Schliessen',
+  'creativity.hint':
+    'Laufen: A/D oder ←/→ · E: öffnen · G: Brille · Element antippen: hinlaufen',
+  'creativity.hintTouch':
+    'Tippe ein Element an, um hinzulaufen · Knöpfe: laufen',
   'creativity.walkLeft': 'Zurück laufen',
   'creativity.walkRight': 'Vorwärts laufen',
   'creativity.hintOpen': 'E / Enter / Leertaste oder tippen zum Öffnen',
