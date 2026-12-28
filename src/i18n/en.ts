@@ -51,6 +51,8 @@ export const en = {
   'hud.hintTalk':
     'Move: WASD or arrow keys · E/Enter/Space: talk · C/Esc: close',
   'hud.hintTouch': 'Tap the floor to walk',
+  'room.mirror-garden.title': 'Mirror garden',
+  'room.mirror-garden.back': 'Back to the entrance garden',
   'room.creativity.title': 'Creativity',
   'creativity.glasses': 'Glasses: switch between toon and neon',
   'entrance.doorOpen': 'Press E or tap to enter',

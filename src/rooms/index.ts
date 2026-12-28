@@ -4,13 +4,15 @@ import { testB } from './test-b';
 import { entrance } from './entrance';
 import { hubOptcg } from './hub-optcg';
 import { creativity } from './creativity';
+import { mirrorGarden } from './mirror-garden';
 
 /** New rooms are added here, one line each. The first one is the start room. */
 export function createRoomRegistry(): RoomRegistry {
   const registry = new RoomRegistry()
     .register(entrance)
     .register(hubOptcg)
-    .register(creativity);
+    .register(creativity)
+    .register(mirrorGarden);
   // Test rooms exist only in dev and the e2e build, never for visitors.
   if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
     registry.register(testA).register(testB);

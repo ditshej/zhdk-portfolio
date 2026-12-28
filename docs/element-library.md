@@ -90,6 +90,23 @@ Defined in one place in code: `src/rooms/entrance/palette.ts`. `scene.ts` uses o
 | Knob       | `#d8b24a`                               | Door knob                                       |
 | Flowers    | `#ffc2b4` `#ffd59a` `#b6d8f0` `#f5a3a3` | Four flower species                             |
 
+### Night light (mirror garden)
+
+The mirror garden is the entrance park mirrored left/right (x and z swapped, so the picture flips for the iso camera) and lit as night. The light setting is `NIGHT` in `src/rooms/entrance/palette.ts`; the park colours stay the same, only the light changes. Unlit things (flowers, outer ground, pond rings) are tinted instead.
+
+| Name          | Hex       | Use                                         |
+| ------------- | --------- | ------------------------------------------- |
+| Night sky     | `#0e1738` | Scene background; the outer ground fades in |
+| Night ground  | `#2c4a63` | Outer ground                                |
+| Moon          | `#a9bbff` | Direct light (casts the shadows)            |
+| Night ambient | `#4a5aa5` | Ambient light                               |
+| Flower tint   | `#6a78b8` | Multiplies the flower colours               |
+| Pond ring     | `#8fa6d8` | Rings on the pond                           |
+| Warm          | `#ffe3a3` | Lanterns, window panes                      |
+| Firefly       | `#fff0a0` | Fireflies                                   |
+
+Lanterns (petrol post, warm bulb, soft pool of light on the ground) stand along the main path and beside every door. Windows are warm panes on all walls of every house and fade with the house. A wooden jetty (trunk wood) leads onto the pond; the ghost starts at its end. No butterflies at night.
+
 ## 02 Typeface
 
 Not decided. The prototype uses DejaVu Sans (and DejaVu Sans Mono for the glasses mode) as a placeholder. The real typeface (for example a round sans) is chosen during planning.

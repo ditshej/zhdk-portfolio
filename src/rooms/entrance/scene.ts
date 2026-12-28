@@ -2,6 +2,7 @@ import {
   AmbientLight,
   BoxGeometry,
   CanvasTexture,
+  Color,
   SRGBColorSpace,
   CircleGeometry,
   ConeGeometry,
@@ -35,7 +36,7 @@ import {
   type House,
   type ParkLayout,
 } from '../../core/garden';
-import { PARK, SUN } from './palette';
+import { DAY, PARK, SUN, type Look } from './palette';
 
 /**
  * Heights of the flat layers. Every layer lies above the one below it by far
@@ -68,7 +69,7 @@ const SPECIES = [
 export const FLOWER_SPECIES = SPECIES.length;
 
 export const Y_POND_RING = Y.pondRing;
-const houseName = (index: number) => `house-${index}`;
+export const houseName = (index: number) => `house-${index}`;
 export const treeName = (index: number) => `tree-${index}`;
 
 const materials = new Map<number, MeshLambertMaterial>();
@@ -291,12 +292,17 @@ function hill(h: Circle): Mesh {
   return m;
 }
 
-function flowerMeshes(flowers: readonly Flower[]): InstancedMesh[] {
+function flowerMeshes(
+  flowers: readonly Flower[],
+  tint: number,
+): InstancedMesh[] {
   return SPECIES.map((s, i) => {
     const mine = flowers.filter((f) => f.species === i);
     const mesh = new InstancedMesh(
       flat(new CircleGeometry(FLOWER_RADIUS, s.sides)),
-      new MeshBasicMaterial({ color: s.color }),
+      new MeshBasicMaterial({
+        color: new Color(s.color).multiply(new Color(tint)),
+      }),
       Math.max(mine.length, 1),
     );
     mesh.count = mine.length;
@@ -315,7 +321,7 @@ function flowerMeshes(flowers: readonly Flower[]): InstancedMesh[] {
 
 /** Outer ground: grass that fades out softly into the page background, so no edge shows. */
 const OUTER_RADIUS = 80;
-function outerGround(parkRadius: number): Mesh {
+function outerGround(parkRadius: number, look: Look): Mesh {
   const size = 256;
   // No DOM (unit tests): a plain texture-less disc.
   const canvas =
@@ -328,9 +334,9 @@ function outerGround(parkRadius: number): Mesh {
     const grad = c.createRadialGradient(half, half, 0, half, half, half);
     // Solid ground a little beyond the park, then a long fade to the background.
     const solid = (parkRadius + 3) / OUTER_RADIUS;
-    grad.addColorStop(0, css(PARK.grassDark));
-    grad.addColorStop(solid, css(PARK.grassDark));
-    grad.addColorStop(1, css(PARK.horizon));
+    grad.addColorStop(0, css(look.ground));
+    grad.addColorStop(solid, css(look.ground));
+    grad.addColorStop(1, css(look.horizon));
     c.fillStyle = grad;
     c.fillRect(0, 0, size, size);
   }
@@ -338,21 +344,32 @@ function outerGround(parkRadius: number): Mesh {
   if (map) map.colorSpace = SRGBColorSpace;
   const m = new Mesh(
     flat(new CircleGeometry(OUTER_RADIUS, 48)),
-    new MeshBasicMaterial(map ? { map } : { color: PARK.grassDark }),
+    new MeshBasicMaterial(map ? { map } : { color: look.ground }),
   );
   m.position.y = Y.outer;
   return m;
 }
 
-/** Builds the park: lights, ground, paths, pond, hills, flowers, trees, benches, bushes, houses, glass door. */
-export function buildPark(layout: ParkLayout): Group {
+/**
+ * Builds the park: lights, ground, paths, pond, hills, flowers, trees, benches, bushes, houses, glass door.
+ * `look` is the light setting (day by default); `mirrored` flips the handed
+ * details (the door knob) of a layout that was mirrored with `mirrorLayout`.
+ */
+export function buildPark(
+  layout: ParkLayout,
+  look: Look = DAY,
+  mirrored = false,
+): Group {
   const { plan } = layout;
   materials.clear();
   geometries.clear();
   const root = new Group();
-  root.add(new AmbientLight(PARK.light, 1.6), sun());
+  root.add(
+    new AmbientLight(look.ambient.color, look.ambient.intensity),
+    sun(look),
+  );
 
-  root.add(outerGround(plan.radius));
+  root.add(outerGround(plan.radius, look));
   root.add(disc(plan.radius + 0.5, PARK.grass, { x: 0, z: 0 }, Y.grass));
   root.add(pathLine(layout.mainPath, MAIN_PATH_WIDTH));
   for (const b of layout.branches) root.add(pathLine(b, BRANCH_PATH_WIDTH));
@@ -361,16 +378,16 @@ export function buildPark(layout: ParkLayout): Group {
     disc(plan.pond.r, PARK.pondWater, plan.pond, Y.pondWater),
   );
   for (const h of plan.hills) root.add(hill(h));
-  root.add(...flowerMeshes(layout.flowers));
+  root.add(...flowerMeshes(layout.flowers, look.flowerTint));
   layout.trees.forEach((t, i) => root.add(tree(t, t.round, i)));
   for (const b of plan.benches) root.add(bench(b.at, b.rotationY));
   root.add(bushes(layout.bushes));
-  for (const h of layout.houses) root.add(buildHouse(h));
+  for (const h of layout.houses) root.add(buildHouse(h, mirrored));
   root.add(buildGate(layout));
   return root;
 }
 
-function buildHouse(h: House): Group {
+function buildHouse(h: House, mirrored: boolean): Group {
   // Houses fade one by one, so their materials are not shared.
   const own = (color: number) => new MeshLambertMaterial({ color });
   const wall = box(
@@ -406,7 +423,7 @@ function buildHouse(h: House): Group {
     own(PARK.knob),
   );
   knob.rotation.x = Math.PI / 2;
-  knob.position.set(0.3, 0.85, -0.12);
+  knob.position.set(mirrored ? -0.3 : 0.3, 0.85, -0.12);
   door.add(frame, leaf, knob);
   const house = new Group();
   house.name = houseName(h.index);
@@ -499,9 +516,10 @@ export function createShadow(): Mesh {
 }
 
 /** The sun with a tight, static shadow camera (shadows are off until `setSunShadows`). */
-export function sun(): DirectionalLight {
-  const light = new DirectionalLight(PARK.light, SUN.intensity);
-  light.position.set(...SUN.direction).setLength(SUN.distance);
+export function sun(look: Look = DAY): DirectionalLight {
+  const light = new DirectionalLight(look.key.color, look.key.intensity);
+  const [dx = 0, dy = 1, dz = 0] = look.key.direction;
+  light.position.set(dx, dy, dz).setLength(SUN.distance);
   const r = SUN.shadowRadius;
   const cam = light.shadow.camera;
   cam.left = -r;
