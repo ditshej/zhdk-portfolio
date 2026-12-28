@@ -99,3 +99,15 @@ describe('ActionTracker pick', () => {
     expect(t.poll().pick).toBeNull();
   });
 });
+
+describe('glasses action', () => {
+  it('G is a one-shot press and cannot be held', () => {
+    const t = new ActionTracker();
+    expect(actionForKey('KeyG')).toBe('glasses');
+    t.keyDown('KeyG');
+    expect(t.poll().glasses).toBe(true);
+    expect(t.poll().glasses).toBe(false);
+    t.hold('glasses', true);
+    expect(t.poll().move).toEqual({ x: 0, y: 0 });
+  });
+});

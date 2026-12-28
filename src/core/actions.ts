@@ -1,6 +1,12 @@
 /** Shared input actions. Rooms read actions, never keys. */
 export type Action =
-  'moveUp' | 'moveDown' | 'moveLeft' | 'moveRight' | 'interact' | 'cancel';
+  | 'moveUp'
+  | 'moveDown'
+  | 'moveLeft'
+  | 'moveRight'
+  | 'interact'
+  | 'cancel'
+  | 'glasses';
 
 const KEY_MAP: Readonly<Record<string, Action>> = {
   KeyW: 'moveUp',
@@ -16,6 +22,7 @@ const KEY_MAP: Readonly<Record<string, Action>> = {
   Space: 'interact',
   KeyC: 'cancel',
   Escape: 'cancel',
+  KeyG: 'glasses',
 };
 
 /** Maps a `KeyboardEvent.code` to an action, or null if the key is unbound. */
@@ -37,6 +44,8 @@ export interface ActionState {
   readonly interact: boolean;
   /** True for the one frame after cancel was pressed. */
   readonly cancel: boolean;
+  /** True for the one frame after the glasses key was pressed. */
+  readonly glasses: boolean;
   /** Last clicked/tapped floor point, until it is consumed by the room or cancelled. */
   readonly target: Point | null;
   /** Id of the object that was tapped last (e.g. `house:2`), until it is consumed or cancelled. */
@@ -48,6 +57,7 @@ export class ActionTracker {
   private held = new Set<Action>();
   private interactPressed = false;
   private cancelPressed = false;
+  private glassesPressed = false;
   private target: Point | null = null;
   private pick: string | null = null;
 
@@ -56,6 +66,7 @@ export class ActionTracker {
     if (!action) return null;
     if (action === 'interact') this.interactPressed = true;
     else if (action === 'cancel') this.cancelPressed = true;
+    else if (action === 'glasses') this.glassesPressed = true;
     else this.held.add(action);
     return action;
   }
@@ -63,6 +74,14 @@ export class ActionTracker {
   keyUp(code: string): void {
     const action = actionForKey(code);
     if (action) this.held.delete(action);
+  }
+
+  /** Holds or releases a movement action from an on-screen button. */
+  hold(action: Action, on: boolean): void {
+    if (action === 'interact' || action === 'cancel' || action === 'glasses')
+      return;
+    if (on) this.held.add(action);
+    else this.held.delete(action);
   }
 
   /** Releases all held actions, e.g. when the window loses focus. */
@@ -92,6 +111,7 @@ export class ActionTracker {
       },
       interact: this.interactPressed,
       cancel: this.cancelPressed,
+      glasses: this.glassesPressed,
       target: this.cancelPressed ? null : this.target,
       pick: this.cancelPressed ? null : this.pick,
     };
@@ -101,6 +121,7 @@ export class ActionTracker {
     }
     this.interactPressed = false;
     this.cancelPressed = false;
+    this.glassesPressed = false;
     return state;
   }
 

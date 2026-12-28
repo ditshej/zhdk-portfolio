@@ -31,6 +31,7 @@ export const HOUSES: readonly EntranceHouse[] = [
   },
   {
     titleKey: 'house.project5.title',
+    targetRoom: 'creativity',
     spot: { anchor: 9, angle: 300, distance: 6 },
   },
 ];

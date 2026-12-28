@@ -523,8 +523,8 @@ async function pickProject(page: Page, house: number) {
   await page.locator(`[data-pick="house:${house}"]`).click();
 }
 
-// House 2 (index 1) opens a room; see hub-optcg.spec.ts.
-for (const house of [0, 2, 3, 4]) {
+// Houses 2 and 5 (index 1 and 4) open a room; see hub-optcg.spec.ts and creativity.spec.ts.
+for (const house of [0, 2, 3]) {
   test(`picking house ${house + 1} in the Projects list walks the ghost along the paths to its door`, async ({
     page,
   }) => {
@@ -983,7 +983,7 @@ test('a tap on the ground behind a tree: the ghost walks around the tree and arr
     .toBeLessThan(0.3);
 });
 
-test('walking past house 5 near its door: the camera moves smoothly', async ({
+test('walking past house 4 near its door: the camera moves smoothly', async ({
   page,
   isMobile,
 }) => {
@@ -993,7 +993,7 @@ test('walking past house 5 near its door: the camera moves smoothly', async ({
   );
   await page.goto('/');
   const s = await state(page);
-  const route = s.routes[4];
+  const route = s.routes[3];
   if (!route) throw new Error('no route');
   // Start a few steps before the door's reach (4 units) and walk to the door and away again.
   const from = route[Math.max(0, route.length - 8)] as Pt;
@@ -1002,10 +1002,10 @@ test('walking past house 5 near its door: the camera moves smoothly', async ({
     [from.x, from.z],
   );
   await page.evaluate(() => window.__game?.resetCameraStats());
-  await pickProject(page, 4);
+  await pickProject(page, 3);
   await expect
     .poll(async () => (await state(page)).nearHouse, { timeout: 20_000 })
-    .toBe(4);
+    .toBe(3);
   // Walk away again (a tap on the ground at the start of the branch).
   await tapAt(page, isMobile, from);
   await expect

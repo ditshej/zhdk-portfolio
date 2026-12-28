@@ -1,6 +1,18 @@
 import type { Scene } from 'three';
-import type { ActionState, Point } from './actions';
+import type { Action, ActionState, Point } from './actions';
 import type { TranslationKey } from '../i18n/types';
+
+/**
+ * A fixed camera of its own (rooms with a sphere). Without a pose the room uses the
+ * isometric follow camera. `span` is the visible world size along the shorter screen
+ * side (orthographic); with `fov` (degrees, along the shorter side) the camera is a perspective one.
+ */
+export interface CameraPose {
+  position: readonly [number, number, number];
+  target: readonly [number, number, number];
+  span: number;
+  fov?: number;
+}
 
 /** The large card of a coloured spot: all texts are already translated. */
 export interface CardView {
@@ -24,6 +36,12 @@ export interface RoomContext {
   setCameraBounds(radius: number | null): void;
   /** Floor points (a house at the ghost's door) that must stay in view, even past the bounds; null clears them. */
   setCameraKeep(points: readonly Point[] | null): void;
+  /** Sets a camera of its own; null returns to the isometric follow camera. */
+  setCameraPose(pose: CameraPose | null): void;
+  /** Holds or releases a movement action (on-screen buttons). */
+  holdAction(action: Action, on: boolean): void;
+  /** Sets the scene background colour; null keeps the page colour. */
+  setBackground(color: number | null): void;
   /** Translates a key into the active language. */
   text(key: TranslationKey): string;
   /** Calls `listener` after each language change; returns the function that stops it. */
