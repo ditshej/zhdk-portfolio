@@ -1,0 +1,204 @@
+import { expect, test, type Page } from '@playwright/test';
+
+type Pt = { x: number; z: number };
+type State = {
+  room: string;
+  angle: number;
+  boat: boolean;
+  hat: boolean | undefined;
+  terrain: string;
+  ghost: Pt;
+  chase: { distance: number; full: number };
+  hut: { door: Pt; radius: number };
+  bounds: number;
+  houses: { door: Pt; approach: Pt }[];
+};
+
+const hasWebGL = (page: Page) =>
+  page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+const state = (page: Page) =>
+  page.evaluate(() => window.__game?.state() as unknown as State);
+const room = (page: Page) => state(page).then((s) => s?.room);
+const firstHouse = async (page: Page) => {
+  const house = (await state(page)).houses[0];
+  if (!house) throw new Error('no house');
+  return house;
+};
+const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
+const teleport = (page: Page, p: Pt) =>
+  page.evaluate(
+    ([x, z]) => window.__game?.teleport(x ?? 0, z ?? 0),
+    [p.x, p.z],
+  );
+/** Holds a key while the page runs a number of frames (no fixed wait). */
+async function hold(page: Page, key: string, frames: number) {
+  await page.keyboard.down(key);
+  await page.evaluate(async (k) => {
+    for (let i = 0; i < k; i++)
+      await new Promise((r) => requestAnimationFrame(r));
+  }, frames);
+  await page.keyboard.up(key);
+}
+
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { get: () => ['en'] });
+  });
+});
+
+test('direct load: the room opens without console errors', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  await page.goto('/#/leviathan');
+  await expect.poll(() => room(page)).toBe('leviathan');
+  const hasGl = await hasWebGL(page);
+  if (hasGl)
+    await expect.poll(async () => (await state(page)).terrain).toBe('land');
+  expect(errors.filter((e) => !/WebGL|GPU stall/i.test(e))).toEqual([]);
+});
+
+test.describe('leviathan room', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/#/leviathan');
+    await expect.poll(() => room(page)).toBe('leviathan');
+    test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
+  });
+
+  test('W moves forward, S backward, A/D only turn', async ({ page }) => {
+    const a = await state(page);
+    await hold(page, 'KeyD', 15);
+    const b = await state(page);
+    expect(b.angle).toBeLessThan(a.angle);
+    expect(dist(b.ghost, a.ghost)).toBeLessThan(0.001);
+    await hold(page, 'KeyA', 30);
+    expect((await state(page)).angle).toBeGreaterThan(b.angle);
+
+    const c = await state(page);
+    await hold(page, 'ArrowUp', 20);
+    const d = await state(page);
+    const moved = { x: d.ghost.x - c.ghost.x, z: d.ghost.z - c.ghost.z };
+    // Forward is the looking direction (sin, cos).
+    expect(
+      moved.x * Math.sin(c.angle) + moved.z * Math.cos(c.angle),
+    ).toBeGreaterThan(0.3);
+    await hold(page, 'ArrowDown', 20);
+    const e = await state(page);
+    expect(
+      (e.ghost.x - d.ghost.x) * Math.sin(d.angle) +
+        (e.ghost.z - d.ghost.z) * Math.cos(d.angle),
+    ).toBeLessThan(-0.1);
+  });
+
+  test('the boat appears in the sea and goes away on land', async ({
+    page,
+  }) => {
+    expect((await state(page)).boat).toBe(false);
+    await teleport(page, { x: 12, z: 12 });
+    await expect.poll(async () => (await state(page)).boat).toBe(true);
+    await teleport(page, { x: -12, z: -12 });
+    await expect.poll(async () => (await state(page)).boat).toBe(false);
+  });
+
+  test('the ghost wears the captain hat, the camera stays behind it', async ({
+    page,
+  }) => {
+    expect((await state(page)).hat).toBe(true);
+    const s = await state(page);
+    expect(s.chase.distance).toBeLessThanOrEqual(s.chase.full);
+  });
+
+  test('the ghost never leaves the room', async ({ page }) => {
+    await page.evaluate(() => window.__game?.setTimeScale(10));
+    await teleport(page, { x: 20, z: 20 });
+    await hold(page, 'KeyW', 120);
+    const s = await state(page);
+    expect(Math.hypot(s.ghost.x, s.ghost.z)).toBeLessThanOrEqual(s.bounds);
+  });
+
+  test('walking into the hut leads back to house no. 1', async ({ page }) => {
+    const start = await state(page);
+    const entrance = 'entrance';
+    // Turn round (slowly), then walk to the door.
+    await page.evaluate(() => window.__game?.setTimeScale(0.25));
+    await page.keyboard.down('KeyA');
+    await expect
+      .poll(
+        async () => Math.abs((await state(page)).angle + (3 * Math.PI) / 4),
+        // Poll often: the turn must stop close to the wanted angle.
+        { timeout: 15_000, intervals: [20] },
+      )
+      .toBeLessThan(0.1);
+    await page.keyboard.up('KeyA');
+    await page.evaluate(() => window.__game?.setTimeScale(4));
+    await page.keyboard.down('KeyW');
+    await expect.poll(() => room(page), { timeout: 15_000 }).toBe(entrance);
+    await page.keyboard.up('KeyW');
+    await expect(page).toHaveURL(/#\/entrance$/);
+    const after = await state(page);
+    expect(dist(after.ghost, (await firstHouse(page)).approach)).toBeLessThan(
+      0.01,
+    );
+    expect(start.room).toBe('leviathan');
+  });
+
+  test('the menu entry leads back in front of house no. 1', async ({
+    page,
+  }) => {
+    await page.getByTestId('menu-button').click();
+    await expect(page.getByTestId('menu-exit')).toHaveText(
+      'Back to the entrance garden',
+    );
+    await page.getByTestId('menu-exit').click();
+    await expect.poll(() => room(page)).toBe('entrance');
+    const s = await state(page);
+    expect(dist(s.ghost, (await firstHouse(page)).approach)).toBeLessThan(0.01);
+  });
+});
+
+test.describe('entrance to leviathan', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/#/entrance');
+    test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
+  });
+
+  test('house no. 1 is called Leviathan; its door opens the room', async ({
+    page,
+  }) => {
+    await page.getByTestId('projects-button').click();
+    await expect(
+      page.getByTestId('projects-panel').locator('[data-pick="house:0"]'),
+    ).toHaveText('Leviathan');
+    const house = await firstHouse(page);
+    // Stand right at the door (inside its reach).
+    await teleport(page, {
+      x: house.door.x + 0.4 * (house.approach.x - house.door.x),
+      z: house.door.z + 0.4 * (house.approach.z - house.door.z),
+    });
+    await expect(page).toHaveURL(/#\/leviathan$/);
+    await expect.poll(() => room(page)).toBe('leviathan');
+  });
+
+  test('the projects list leads into the room', async ({ page }) => {
+    await page.evaluate(() => window.__game?.setTimeScale(20));
+    await page.getByTestId('projects-button').click();
+    await page.locator('[data-pick="house:0"]').click();
+    await expect(page).toHaveURL(/#\/leviathan$/, { timeout: 25_000 });
+    await expect.poll(() => room(page)).toBe('leviathan');
+  });
+});
+
+test('German: the room has its title', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'de-CH' });
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { get: () => ['de'] });
+  });
+  const page = await context.newPage();
+  await page.goto('/#/leviathan');
+  await expect.poll(() => room(page)).toBe('leviathan');
+  await page.getByTestId('menu-button').click();
+  await expect(page.getByTestId('menu-exit')).toHaveText('Zurück zum Vorraum');
+  await context.close();
+});

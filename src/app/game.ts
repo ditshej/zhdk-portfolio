@@ -139,8 +139,14 @@ export class Game {
       },
       setCameraKeep: (points) => this.rig.setKeep(points),
       setCameraPose: (pose) => {
+        // A pose that only moves (chase camera, every frame) needs no new projection.
+        const same =
+          pose &&
+          this.pose &&
+          pose.fov === this.pose.fov &&
+          pose.span === this.pose.span;
         this.pose = pose;
-        this.resize();
+        if (!same) this.resize();
       },
       holdAction: (action, on) => this.actions.hold(action, on),
       setBackground: (color) => {

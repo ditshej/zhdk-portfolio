@@ -88,8 +88,8 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   await expect(page.getByTestId('door-hint')).toBeHidden();
 
   // The test hook takes the ghost to the path before the door; the last steps use the keyboard.
-  const route = start.routes[0];
-  const house = start.houses[0];
+  const route = start.routes[2];
+  const house = start.houses[2];
   const before = route?.[route.length - 2];
   if (!route || !house || !before) throw new Error('no route');
   await page.evaluate(
@@ -208,11 +208,11 @@ test('click/tap: the ghost walks to a door, the hint shows in English, then goes
     else await page.mouse.click(at.x, at.y);
   };
   const s = await state(page);
-  const door = s.houses[0];
+  const door = s.houses[2];
   if (!door) throw new Error('no door');
   await click(door.approach);
   await expect(page.getByTestId('door-hint')).toHaveText(
-    'Project 1 – Opening soon',
+    'Project 3 – Opening soon',
     { timeout: 15_000 },
   );
   expect((await state(page)).room).toBe('entrance');
@@ -243,11 +243,11 @@ test('a house that hides the ghost turns transparent and solid again', async ({
   await fast(page);
   const s = await state(page);
   expect(s.houseOpacity.every((o) => o === 1)).toBe(true);
-  const door = s.houses[0];
+  const door = s.houses[2];
   if (!door) throw new Error('no door');
   await click(door.approach);
   await expect
-    .poll(async () => (await state(page)).houseOpacity[0], {
+    .poll(async () => (await state(page)).houseOpacity[2], {
       timeout: 15_000,
     })
     .toBeLessThan(0.5);
@@ -258,7 +258,7 @@ test('a house that hides the ghost turns transparent and solid again', async ({
   });
   await click(s.entrance.start);
   await expect
-    .poll(async () => (await state(page)).houseOpacity[0], {
+    .poll(async () => (await state(page)).houseOpacity[2], {
       timeout: 15_000,
     })
     .toBe(1);
@@ -735,7 +735,7 @@ test('the Projects overlay: pick a house, the ghost walks to its door; Escape an
   const panel = page.getByTestId('projects-panel');
   await expect(panel).toBeVisible();
   await expect(panel.locator('[data-pick]')).toHaveText([
-    'Projekt 1',
+    'Leviathan',
     'Projekt 2',
     'Projekt 3',
     'Projekt 4',

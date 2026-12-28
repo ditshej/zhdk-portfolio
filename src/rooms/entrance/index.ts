@@ -45,7 +45,7 @@ const FADE_SPEED = 5; // opacity change per second
 const SIT_SPEED = 3; // blend per second between standing and sitting
 const SIT_SQUASH = 0.88; // the seated ghost is a little lower
 /** A door with a target room opens when the ghost is this close (less than the 0.9 of the spot in front of it). */
-const DOOR_OPEN_REACH = 0.6;
+const DOOR_OPEN_REACH = 0.75;
 const TURN = 14; // how fast the ghost turns to its walking direction
 
 /** Objects named `signpost*` in the scene (none since the projects overlay; guards against a return). */
