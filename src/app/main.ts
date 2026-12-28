@@ -60,10 +60,12 @@ const shadowHint: ShadowHint = new ShadowHint({
   onChoice: (on) => {
     game.setShadows(on);
     saveShadows(storage, on);
+    askShadows = false;
     menu.render();
   },
 });
-if (shouldAskShadows(storedShadows(storage), coarse)) shadowHint.show();
+/** The question is still open; it is only shown in rooms with shadows (not in handheld rooms). */
+let askShadows = shouldAskShadows(storedShadows(storage), coarse);
 const menu: Menu = new Menu({
   root: app,
   registry,
@@ -76,6 +78,7 @@ const menu: Menu = new Menu({
     game.setShadows(on);
     saveShadows(storage, on);
     // A choice in the menu counts as a choice: the hint never comes back.
+    askShadows = false;
     shadowHint.hide();
   },
   onSelectRoom: (id) => {
@@ -104,6 +107,8 @@ function syncRoomFromHash(): void {
   if (roomIdFromHash(window.location.hash) !== room.id) {
     history.replaceState(null, '', hashForRoom(room.id));
   }
+  if (askShadows && room.pixelView !== true) shadowHint.show();
+  else shadowHint.hide();
   menu.render();
   projects.render();
 }

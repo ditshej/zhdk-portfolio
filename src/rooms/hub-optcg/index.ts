@@ -1,18 +1,29 @@
 import { Mesh, MeshBasicMaterial, PlaneGeometry, type Texture } from 'three';
 import type { ActionState, Point } from '../../core/actions';
+import { approachTile, talkerInFront } from '../../core/interact';
 import { followRoute, type RouteProgress } from '../../core/follow';
 import type { Room, RoomContext, RoomModule } from '../../core/room';
 import {
   TILE_PX,
   cameraFocusFor,
   canStandAt,
+  isFree,
+  tileCenter,
   kindAt,
   moveInGrid,
   tileOf,
+  type Tile,
   walkTiles,
 } from '../../core/tilegrid';
 import { ghostTextures, roomTexture, type Facing } from './art';
-import { HUB_EXIT_ROOM, HUB_GRID, HUB_START } from './config';
+import {
+  HUB_EXIT_ROOM,
+  HUB_GRID,
+  HUB_PEOPLE,
+  HUB_START,
+  type Person,
+} from './config';
+import type { TranslationKey } from '../../i18n/types';
 
 const SPEED = 4.5; // tiles per second
 /** Waypoints are tile centres: cut no corner, pass them closely. */
@@ -36,6 +47,23 @@ function createHubOptcg(): Room {
   let progress: RouteProgress = { index: 0 };
   let walked = 0; // distance walked, drives the walking bob
   let leaving = false;
+  /** Text key of the open text box (null: closed). */
+  let dialog: TranslationKey | null = null;
+  /** A tap on a person: walk to `tile`, look `facing`, then talk. */
+  let pending: { person: Person; tile: Tile; facing: Facing } | null = null;
+  let stopLocale: (() => void) | null = null;
+  let hitAreas: Mesh[] = [];
+
+  const talk = (person: Person) => {
+    dialog = person.textKey;
+    route = null;
+    pending = null;
+    ctx?.setDialog(ctx.text(person.textKey));
+  };
+  const closeDialog = () => {
+    dialog = null;
+    ctx?.setDialog(null);
+  };
 
   const place = () => {
     if (!sprite || !ctx) return;
@@ -55,6 +83,8 @@ function createHubOptcg(): Room {
       facing = 'up';
       route = null;
       leaving = false;
+      dialog = null;
+      pending = null;
       walked = 0;
       const planeMaterial = (map: Texture) =>
         new MeshBasicMaterial({ map, transparent: true, alphaTest: 0.5 });
@@ -71,26 +101,78 @@ function createHubOptcg(): Room {
         planeMaterial(faces.up),
       );
       context.scene.add(floor, sprite);
+      // Invisible tap areas over every person (and the counter in front of the barkeeper).
+      hitAreas = HUB_PEOPLE.flatMap((person) =>
+        person.tiles.map((t) => {
+          const area = new Mesh(
+            new PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+            new MeshBasicMaterial({ visible: false }),
+          );
+          area.position.set(t.c + 0.5, 0.3, t.r + 0.5);
+          area.userData['pick'] = `person:${person.id}`;
+          context.scene.add(area);
+          return area;
+        }),
+      );
+      stopLocale = context.onLocale(() => {
+        if (dialog) context.setDialog(context.text(dialog));
+      });
       place();
     },
 
     update(dt, actions: ActionState) {
       if (!ctx || !sprite || !faces || leaving) return;
       const step = SPEED * dt;
+      // While the text box is open the figure stands still; C/Escape closes it.
+      if (dialog) {
+        if (actions.cancel) closeDialog();
+        route = null;
+        pending = null;
+        if (actions.target || actions.pick) ctx.clearTarget();
+        return;
+      }
       // Four directions only: a horizontal key wins over a vertical one.
       const { x: mx, y: my } = actions.move;
       let dir: Point | null = null;
       if (mx !== 0) dir = { x: Math.sign(mx), z: 0 };
       else if (my !== 0) dir = { x: 0, z: -Math.sign(my) };
 
-      if (dir || actions.cancel) route = null;
-      if (!dir && actions.target) {
+      // A key turns the figure even when something blocks the way (to face a person).
+      if (dir)
+        facing =
+          dir.x !== 0
+            ? dir.x > 0
+              ? 'right'
+              : 'left'
+            : dir.z > 0
+              ? 'down'
+              : 'up';
+      if (dir || actions.cancel) {
+        route = null;
+        pending = null;
+      }
+      const tapped = /^person:(\w+)$/.exec(actions.pick ?? '')?.[1];
+      const person = tapped ? HUB_PEOPLE.find((p) => p.id === tapped) : null;
+      if (!dir && person) {
+        // A tap on a person: walk to a free tile next to them, then talk.
+        const spot = approachTile(
+          person,
+          (t) => isFree(grid, t.c, t.r),
+          tileOf(pos),
+        );
+        if (spot) {
+          const found = walkTiles(grid, pos, tileCenter(spot.tile));
+          route = found.length > 0 ? found : null;
+          progress = { index: 0 };
+          pending = { person, ...spot };
+        }
+      } else if (!dir && actions.target) {
         // A tap on the floor: walk over free tiles (or to the nearest reachable one).
         const found = walkTiles(grid, pos, actions.target);
         route = found.length > 0 ? found : null;
         progress = { index: 0 };
       }
-      if (actions.target) ctx.clearTarget();
+      if (actions.target || actions.pick) ctx.clearTarget();
 
       let want: Point | null = null;
       if (dir) want = { x: pos.x + dir.x * step, z: pos.z + dir.z * step };
@@ -120,6 +202,19 @@ function createHubOptcg(): Room {
         if (route && moved < step * 0.1) route = null;
         pos = next;
       }
+      if (!dir && actions.interact) {
+        const front = talkerInFront(HUB_PEOPLE, pos, facing);
+        if (front) talk(front);
+      }
+      if (pending && !route) {
+        // The walk ended: talk if we stand where we wanted to, else forget it.
+        const here = tileOf(pos);
+        if (here.c === pending.tile.c && here.r === pending.tile.r) {
+          facing = pending.facing;
+          talk(pending.person);
+        }
+        pending = null;
+      }
       (sprite.material as MeshBasicMaterial).map = faces[facing];
 
       // Walking into the exit door leads back to the entrance garden.
@@ -145,6 +240,17 @@ function createHubOptcg(): Room {
       : {}),
 
     unmount() {
+      stopLocale?.();
+      stopLocale = null;
+      ctx?.setDialog(null);
+      for (const a of hitAreas) {
+        a.removeFromParent();
+        a.geometry.dispose();
+        (a.material as MeshBasicMaterial).dispose();
+      }
+      hitAreas = [];
+      dialog = null;
+      pending = null;
       for (const o of [floor, sprite]) {
         if (!o) continue;
         o.removeFromParent();
@@ -171,6 +277,13 @@ function createHubOptcg(): Room {
         obstacles: blocked,
         target: route?.at(-1) ?? null,
         exit: { room: HUB_EXIT_ROOM, leaving },
+        people: HUB_PEOPLE.map((p) => ({
+          id: p.id,
+          tile: p.tile,
+          tiles: p.tiles,
+          textKey: p.textKey,
+        })),
+        dialog: dialog && { key: dialog, text: ctx?.text(dialog) },
       };
     },
   };

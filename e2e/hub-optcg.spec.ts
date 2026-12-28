@@ -11,6 +11,13 @@ type State = {
   nearHouse: number | null;
   houses: { door: Pt; approach: Pt; targetRoom: string | null }[];
   camera: { focus: Pt };
+  people: {
+    id: string;
+    tile: { c: number; r: number };
+    tiles: { c: number; r: number }[];
+    textKey: string;
+  }[];
+  dialog: { key: string; text: string } | null;
 };
 
 const hasWebGL = (page: Page) =>
@@ -19,6 +26,12 @@ const state = (page: Page) =>
   page.evaluate(() => window.__game?.state() as State);
 const fast = (page: Page, n = 8) =>
   page.evaluate((k) => window.__game?.setTimeScale(k), n);
+/** Waits for `n` rendered frames (the game loop runs at least once per frame). */
+const frames = (page: Page, n = 10) =>
+  page.evaluate(async (k) => {
+    for (let i = 0; i < k; i++)
+      await new Promise((r) => requestAnimationFrame(r));
+  }, n);
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
 const teleport = (page: Page, p: Pt) =>
   page.evaluate(
@@ -121,8 +134,12 @@ test.describe('door of house no. 2', () => {
     await teleport(page, { x: 7, z: room.grid.rows - 2.5 });
     await page.keyboard.down('s');
     await expect(page).toHaveURL(/#\/entrance$/, { timeout: 15_000 });
-    await page.keyboard.up('s');
     await expect.poll(async () => (await state(page)).room).toBe('entrance');
+    // The key is still held: the ghost must not walk on in the entrance garden.
+    await frames(page, 15);
+    await standsInFront();
+    await page.keyboard.up('s');
+    await frames(page, 3);
     await standsInFront();
     // The room does not open again by itself.
     await expect(page).toHaveURL(/#\/entrance$/);
@@ -147,7 +164,7 @@ test.describe('the room', () => {
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.goto('/#/hub-optcg');
     await fast(page, 4);
-    await teleport(page, { x: 7, z: 6.5 });
+    await teleport(page, { x: 7, z: 4.5 });
     const hold = async (key: string, move: (d: Pt) => boolean) => {
       const before = (await state(page)).ghost;
       await page.keyboard.down(key);
@@ -177,9 +194,9 @@ test.describe('the room', () => {
     await page.goto('/#/hub-optcg');
     await fast(page, 4);
     const s = await state(page);
-    // Behind the obstacle block in row 3 (columns 3-4), seen from the start.
-    await teleport(page, { x: 3.5, z: 5.5 });
-    const to = { x: 3.5, z: 1.5 };
+    // Behind the first table (row 5, columns 2-3, players left and right of it).
+    await teleport(page, { x: 3.5, z: 6.5 });
+    const to = { x: 3.5, z: 4.5 };
     const at = await page.evaluate(
       ([x, z]) => window.__game?.project(x as number, z as number),
       [to.x, to.z],
@@ -192,10 +209,10 @@ test.describe('the room', () => {
         timeout: 15_000,
       })
       .toBeLessThan(0.15);
-    expect(s.obstacles.some((o) => o.c === 3 && o.r === 3)).toBe(true);
+    expect(s.obstacles.some((o) => o.c === 3 && o.r === 5)).toBe(true);
     // Tap on an obstacle: the figure ends on a free tile next to it.
-    const block = { x: 10.5, z: 7.5 };
-    await teleport(page, { x: 8.5, z: 5.5 });
+    const block = { x: 10.5, z: 5.5 };
+    await teleport(page, { x: 7.5, z: 4.5 });
     const onBlock = await page.evaluate(
       ([x, z]) => window.__game?.project(x as number, z as number),
       [block.x, block.z],
@@ -264,7 +281,7 @@ test.describe('the room', () => {
     // The camera keeps the 10×9 view inside the room at every corner.
     const { grid } = await state(page);
     for (const p of [
-      { x: 1.5, z: 1.5 },
+      { x: 3.5, z: 3.5 },
       { x: grid.cols - 1.5, z: grid.rows - 2.5 },
     ]) {
       await teleport(page, p);
@@ -284,5 +301,174 @@ test.describe('the room', () => {
     await expect(page.getByTestId('menu-exit')).toHaveText(
       'Zurück zum Vorraum',
     );
+  });
+});
+
+test.describe('people and the text box', () => {
+  test.beforeEach(async ({ page }) => {
+    test.skip(
+      !(await hasWebGL(page)),
+      'Browser has no WebGL (headless Firefox in the container)',
+    );
+  });
+
+  const openBox = async (page: Page, at: Pt, key: string) => {
+    await page.goto('/#/hub-optcg');
+    await fast(page, 4);
+    await teleport(page, at);
+    await page.keyboard.down(key);
+    await expect
+      .poll(async () => (await state(page)).facing)
+      .toBe({ w: 'up', s: 'down', a: 'left', d: 'right' }[key] ?? 'never');
+    await page.keyboard.up(key);
+    await page.keyboard.press('e');
+  };
+
+  test('E in front of a player and of the barkeeper opens the text box with their sentence; Escape closes it', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'keyboard test');
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    const box = page.getByTestId('textbox');
+    // Player 4 sits at tile (1, 8); stand below and look up.
+    await openBox(page, { x: 1.5, z: 9.5 }, 'w');
+    await expect(box).toBeVisible();
+    await expect(box).toHaveText('Nice room, right? Cards all night.');
+    expect((await state(page)).dialog?.key).toBe('hub.talk.player4');
+    await page.keyboard.press('Escape');
+    await expect(box).toBeHidden();
+    expect((await state(page)).dialog).toBeNull();
+    // Looking at an empty tile: nothing opens.
+    await page.keyboard.down('d');
+    await expect.poll(async () => (await state(page)).facing).toBe('right');
+    await page.keyboard.up('d');
+    await page.keyboard.press('e');
+    await frames(page, 5);
+    await expect(box).toBeHidden();
+    // The barkeeper, across the counter.
+    await teleport(page, { x: 10.5, z: 3.5 });
+    await page.keyboard.down('w');
+    await expect.poll(async () => (await state(page)).facing).toBe('up');
+    await page.keyboard.up('w');
+    await page.keyboard.press('Enter');
+    await expect(box).toHaveText('Welcome! Take a seat, I bring a drink.');
+    await page.keyboard.press('c');
+    await expect(box).toBeHidden();
+    // The room stays: Escape closed the box only.
+    await expect(page).toHaveURL(/#\/hub-optcg$/);
+    expect(errors).toEqual([]);
+  });
+
+  test('while the text box is open WASD does not move the figure; after closing it does', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'keyboard test');
+    await openBox(page, { x: 1.5, z: 9.5 }, 'w');
+    await expect(page.getByTestId('textbox')).toBeVisible();
+    const before = (await state(page)).ghost;
+    for (const key of ['d', 'a', 's']) {
+      await page.keyboard.down(key);
+      await frames(page, 10);
+      await page.keyboard.up(key);
+    }
+    expect(dist((await state(page)).ghost, before)).toBeLessThan(1e-6);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('textbox')).toBeHidden();
+    await page.keyboard.down('d');
+    await expect
+      .poll(async () => dist((await state(page)).ghost, before))
+      .toBeGreaterThan(0.5);
+    await page.keyboard.up('d');
+  });
+
+  test('switching the language changes the open text box', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'keyboard test');
+    await openBox(page, { x: 1.5, z: 9.5 }, 'w');
+    const box = page.getByTestId('textbox');
+    await expect(box).toHaveText('Nice room, right? Cards all night.');
+    await page.getByTestId('menu-button').click();
+    await page.locator('[data-locale="de"]').click();
+    await expect(box).toHaveText('Schöner Raum, oder? Karten bis spät.');
+    await page.locator('[data-locale="en"]').click();
+    await expect(box).toHaveText('Nice room, right? Cards all night.');
+  });
+
+  test('a tap on a person walks there and opens the text box; a tap on the box closes it', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto('/#/hub-optcg');
+    await fast(page, 8);
+    const s = await state(page);
+    for (const id of ['player6', 'barkeeper']) {
+      const person = s.people.find((p) => p.id === id);
+      if (!person) throw new Error(`no person ${id}`);
+      // From here the whole room (rows 0-9) is in view.
+      await teleport(page, { x: 7, z: 4.5 });
+      const at = await page.evaluate(
+        ([x, z]) => window.__game?.project(x as number, z as number),
+        [person.tile.c + 0.5, person.tile.r + 0.5],
+      );
+      if (!at) throw new Error('no projection');
+      if (isMobile) await page.touchscreen.tap(at.x, at.y);
+      else await page.mouse.click(at.x, at.y);
+      await expect
+        .poll(async () => (await state(page)).dialog?.key, {
+          timeout: 15_000,
+        })
+        .toBe(person.textKey);
+      await expect(page.getByTestId('textbox')).toBeVisible();
+      // The figure stands next to one of the person's tiles (the counter counts for the barkeeper).
+      const ghost = (await state(page)).ghost;
+      expect(
+        Math.min(
+          ...person.tiles.map((t) =>
+            dist(ghost, { x: t.c + 0.5, z: t.r + 0.5 }),
+          ),
+        ),
+      ).toBeLessThan(1.2);
+      const box = page.getByTestId('textbox');
+      if (isMobile) await box.tap();
+      else await box.click();
+      await expect(box).toBeHidden();
+    }
+  });
+
+  test('the shadow question is not asked in the room, only in the entrance garden', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'touch devices only');
+    const hint = page.getByTestId('shadow-hint');
+    await page.goto('/#/hub-optcg');
+    await expect.poll(async () => (await state(page)).room).toBe('hub-optcg');
+    await expect(hint).toBeHidden();
+    await page.evaluate(() => (window.location.hash = '#/entrance'));
+    await expect.poll(async () => (await state(page)).room).toBe('entrance');
+    await expect(hint).toBeVisible();
+  });
+
+  test('screenshots: room with the text box', async ({ page }, testInfo) => {
+    test.skip(!process.env['SHOTS_DIR'], 'screenshots only');
+    await openBox(page, { x: 10.5, z: 3.5 }, 'w');
+    await expect(page.getByTestId('textbox')).toBeVisible();
+    // Exception (screenshots only): let the scene render a few frames first.
+    await page.waitForTimeout(500);
+    await page.screenshot({
+      path: `${process.env['SHOTS_DIR']}/hub-talk-${testInfo.project.name}.png`,
+    });
+    await page.keyboard.press('Escape');
+    await teleport(page, { x: 7, z: 6.5 });
+    await page.waitForTimeout(500);
+    await page.screenshot({
+      path: `${process.env['SHOTS_DIR']}/hub-middle-${testInfo.project.name}.png`,
+    });
   });
 });

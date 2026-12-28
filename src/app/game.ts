@@ -17,6 +17,7 @@ import type { RoomRegistry } from '../core/registry';
 import type { Room, RoomModule } from '../core/room';
 import { CAMERA_OFFSET } from '../core/occlusion';
 import { CameraRig, parkOverhang, viewSize, type View } from '../core/camera';
+import { Textbox } from './textbox';
 import { TILE_PX, VIEW_COLS, VIEW_ROWS, pixelScale } from '../core/tilegrid';
 
 /** Space kept free above and below the handheld picture for the top bar and the hint. */
@@ -44,6 +45,7 @@ export class Game {
   private readonly rig = new CameraRig(viewSize(1));
   private cameraBounds: number | null = null;
   /** Handheld mode: the room sets the camera focus itself (tile units, top-down). */
+  private readonly textbox: Textbox;
   private pixel = false;
   private readonly pixelFocus = { x: 0, z: 0 };
   private readonly focusVec = new Vector3();
@@ -64,6 +66,7 @@ export class Game {
       container.appendChild(this.canvas);
     }
 
+    this.textbox = new Textbox(container, () => this.actions.pressCancel());
     this.placeCamera();
 
     window.addEventListener('resize', this.resize);
@@ -91,6 +94,7 @@ export class Game {
     if (this.roomModule?.id === next.id) return next;
     this.room?.unmount();
     this.onNotice(null);
+    this.textbox.hide();
     this.actions.setTarget(null);
     // A key still held while a door was passed must not carry the walker on in the next room.
     this.actions.releaseAll();
@@ -123,6 +127,7 @@ export class Game {
         this.rig.setBounds(radius);
       },
       setCameraKeep: (points) => this.rig.setKeep(points),
+      setDialog: (text) => this.textbox.set(text),
       setNotice: (keys) => this.onNotice(keys),
       text: (key) => this.i18n?.t(key) ?? key,
       onLocale: (listener) => this.i18n?.subscribe(listener) ?? (() => {}),
@@ -199,6 +204,7 @@ export class Game {
     window.removeEventListener('resize', this.resize);
     this.canvas?.removeEventListener('pointerdown', this.onPointerDown);
     this.room?.unmount();
+    this.textbox.dispose();
     this.renderer?.dispose();
   }
 
@@ -257,6 +263,7 @@ export class Game {
         this.canvas.style.width = `${VIEW_COLS * TILE_PX * k}px`;
         this.canvas.style.height = `${VIEW_ROWS * TILE_PX * k}px`;
       }
+      this.textbox.layout(k);
       return;
     }
     if (this.canvas) {
