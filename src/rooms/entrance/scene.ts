@@ -10,6 +10,7 @@ import {
   DoubleSide,
   Group,
   InstancedMesh,
+  Line,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -542,7 +543,7 @@ export function disposeTree(root: Object3D): void {
   const geos = new Set<BufferGeometry>();
   const mats = new Set<Material>();
   root.traverse((o) => {
-    if (o instanceof Mesh || o instanceof InstancedMesh) {
+    if (o instanceof Mesh || o instanceof InstancedMesh || o instanceof Line) {
       geos.add(o.geometry);
       for (const m of ([] as Material[]).concat(o.material)) {
         mats.add(m);

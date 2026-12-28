@@ -67,36 +67,38 @@ test.describe('creativity room', () => {
     expect(after.ghost.x).toBe(0);
   });
 
-  test('two walk buttons are visible and turn the sphere (touch)', async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(!isMobile, 'touch devices only');
-    await expect(page.getByTestId('walk-left')).toBeVisible();
-    const button = page.getByTestId('walk-right');
-    await expect(button).toBeVisible();
-    const before = await state(page);
-    const box = await button.boundingBox();
-    if (!box) throw new Error('no box');
-    const point = {
-      x: box.x + box.width / 2,
-      y: box.y + box.height / 2,
-      id: 1,
-    };
-    // A real touch held down (a plain tap releases before a frame is drawn).
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [point],
+  for (const side of ['left', 'right'] as const) {
+    test(`the ${side} walk button is visible and turns the sphere (touch)`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!isMobile, 'touch devices only');
+      await expect(page.getByTestId('walk-left')).toBeVisible();
+      const button = page.getByTestId(`walk-${side}`);
+      await expect(button).toBeVisible();
+      const before = await state(page);
+      const box = await button.boundingBox();
+      if (!box) throw new Error('no box');
+      const point = {
+        x: box.x + box.width / 2,
+        y: box.y + box.height / 2,
+        id: 1,
+      };
+      // A real touch held down (a plain tap releases before a frame is drawn).
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [point],
+      });
+      const poll = expect.poll(async () => (await state(page)).angle);
+      if (side === 'right') await poll.toBeGreaterThan(before.angle + 0.1);
+      else await poll.toBeLessThan(before.angle - 0.1);
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
     });
-    await expect
-      .poll(async () => (await state(page)).angle)
-      .toBeGreaterThan(before.angle + 0.1);
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchEnd',
-      touchPoints: [],
-    });
-  });
+  }
 
   test('the walk buttons are hidden on desktop, the glasses button stays', async ({
     page,
@@ -208,6 +210,40 @@ test.describe('creativity room', () => {
       path: `test-results/shots/creativity-neon-${info.project.name}.png`,
     });
   });
+});
+
+test('re-entering without a reload: glasses off, hat on, room UI once, none in the entrance', async ({
+  page,
+}) => {
+  await page.goto('/#/creativity');
+  await expect.poll(() => room(page)).toBe('creativity');
+  test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
+  await page.evaluate(() => window.__game?.setTimeScale(4));
+  await page.keyboard.press('KeyG');
+  await expect.poll(async () => (await state(page)).glasses).toBe(true);
+  await page.keyboard.press('Enter'); // the ghost stands at the bottom door
+  await expect.poll(() => room(page)).toBe('entrance');
+  for (const id of ['glasses-toggle', 'walk-left', 'walk-right'])
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  // Back through house 5, no page.goto.
+  const h = (await state(page)).houses[4];
+  if (!h) throw new Error('no house 5');
+  const at = {
+    x: h.door.x + 0.4 * (h.approach.x - h.door.x),
+    z: h.door.z + 0.4 * (h.approach.z - h.door.z),
+  };
+  await page.evaluate(
+    ([x, z]) => window.__game?.teleport(x ?? 0, z ?? 0),
+    [at.x, at.z],
+  );
+  await expect.poll(() => room(page)).toBe('creativity');
+  const s = await state(page);
+  expect(s.glasses).toBe(false);
+  expect(s.hat).toBe(true);
+  await expect(page.getByTestId('glasses-toggle')).toHaveCount(1);
+  await expect(page.getByTestId('walk-left')).toHaveCount(1);
+  await expect(page.getByTestId('walk-right')).toHaveCount(1);
+  await expect(page.getByTestId('item-panel')).toHaveCount(1);
 });
 
 test('house 5 in the entrance garden leads to the creativity room', async ({

@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { InstancedMesh, Mesh, type Material, type Object3D } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  BufferGeometry,
+  Group,
+  InstancedMesh,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  type Material,
+  type Object3D,
+} from 'three';
 import { buildPark, disposeTree } from './scene';
 import { layoutPark } from '../../core/garden';
 import { FLOWER_SEED, HOUSES, PARK } from './config';
@@ -39,6 +48,20 @@ describe('buildPark', () => {
       disposeTree(park);
       disposeTree(park);
     }).not.toThrow();
+  });
+});
+
+describe('disposeTree with lines', () => {
+  it('disposes the geometry and material of LineSegments once', () => {
+    const geo = new BufferGeometry();
+    const mat = new LineBasicMaterial();
+    const g = new Group();
+    g.add(new LineSegments(geo, mat), new LineSegments(geo, mat));
+    const gs = vi.spyOn(geo, 'dispose');
+    const ms = vi.spyOn(mat, 'dispose');
+    disposeTree(g);
+    expect(gs).toHaveBeenCalledTimes(1);
+    expect(ms).toHaveBeenCalledTimes(1);
   });
 });
 
