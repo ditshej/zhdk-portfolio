@@ -52,6 +52,7 @@ test.describe('mirror garden', () => {
     // The glasses key does nothing here.
     await page.keyboard.press('KeyG');
     expect((await state(page)).room).toBe('mirror-garden');
+    await expect(page.getByTestId('glasses-toggle')).toHaveCount(0);
   });
 
   test('a house that hides the ghost becomes transparent', async ({ page }) => {

@@ -52,6 +52,7 @@ export class Game {
   /** Handheld mode: the room sets the camera focus itself (tile units, top-down). */
   private readonly textbox: Textbox;
   private readonly card: Card;
+  private readonly veil = document.createElement('div');
   private pixel = false;
   private readonly pixelFocus = { x: 0, z: 0 };
   private readonly focusVec = new Vector3();
@@ -75,6 +76,10 @@ export class Game {
     // A tap on the text box goes on (opens the card of a spot, or closes a person's box).
     this.textbox = new Textbox(container, () => this.actions.pressInteract());
     this.card = new Card(container, () => this.actions.pressCancel());
+    this.veil.className = 'veil';
+    this.veil.dataset['testid'] = 'veil';
+    this.veil.setAttribute('aria-hidden', 'true');
+    container.append(this.veil);
     this.placeCamera();
 
     window.addEventListener('resize', this.resize);
@@ -111,6 +116,7 @@ export class Game {
     this.cameraBounds = null;
     this.pose = null;
     this.scene.background = null;
+    this.veil.style.opacity = '0';
     this.room = next.create();
     this.roomModule = next;
     this.pixel = next.pixelView === true;
@@ -151,6 +157,9 @@ export class Game {
       holdAction: (action, on) => this.actions.hold(action, on),
       setBackground: (color) => {
         this.scene.background = color === null ? null : new Color(color);
+      },
+      setFade: (level) => {
+        this.veil.style.opacity = String(Math.min(1, Math.max(0, level)));
       },
       setDialog: (text) => this.textbox.set(text),
       setCard: (card) => this.card.set(card),
@@ -233,6 +242,7 @@ export class Game {
     this.room?.unmount();
     this.textbox.dispose();
     this.card.dispose();
+    this.veil.remove();
     this.renderer?.dispose();
   }
 

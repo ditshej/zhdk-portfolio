@@ -49,6 +49,8 @@ export const de: Messages = {
   'house.project4.title': 'Projekt 4',
   'house.project5.title': 'Projekt 5',
   'entrance.doorClosed': 'Bald geöffnet',
+  'entrance.doorJetty': 'Diese Tür bleibt zu. Probier den Steg am Teich.',
+  'jetty.jump': 'Spring',
   'hud.hint':
     'Bewegen: WASD oder Pfeiltasten · Tippen/Klicken auf den Boden: Ziel',
   'hud.hintTalk':

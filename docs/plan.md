@@ -244,3 +244,146 @@ Every pull request over about 300 lines also gets a review by Elrond.
 - Projects list ("Projects" button) in the mirror garden.
 - Real content (comes later, only texts/configuration).
 - Deploy to the server.
+
+---
+
+# Feature plan: project room "Leviathan" (first project room)
+
+Status: **accepted** (owner, 2026-12-28, DIT-1059, plan revision 10).
+
+## Goal
+
+The first project room of the portfolio game. A house in the entrance garden (`entrance`) leads into the room "Leviathan". Entering loads the room as its own page, with a door-zoom transition. The room imitates the project "Leviathan": two acts, **island stay** and **high seas**.
+
+## Decided
+
+- **Room id:** `leviathan`, URL `#/leviathan` (English, independent of the locale).
+- **Tech:** room module `src/rooms/leviathan/`, one line in `src/rooms/index.ts`. Rooms read actions (`ActionState`), never keys. Pure logic (movement, land/sea, camera, spots) in `src/core/`, with unit tests.
+- **Entry:** **house 1** in the entrance garden gets `targetRoom: 'leviathan'` (`src/rooms/entrance/config.ts`). Its title becomes "Leviathan" (instead of "Project 1"/"Projekt 1", key `house.project1.title`), also in the projects list. Its door opens; house 3 stays "Opening soon".
+- **Layout:** the room is split roughly diagonally into two halves; the border is a beach. One half is land (act 1, island stay), the other is sea (act 2, high seas). The room has an edge the character cannot leave.
+- **Game mode:** third person, free movement.
+- **Camera:** behind the character, slightly raised. It turns with the character and follows smoothly (no jumps). It does not pass through obstacles (rocks, trees): when something is in the way, it moves closer to the character.
+- **Desktop controls:** W/Arrow up walks forward, S/Arrow down backward, A/D or Arrow left/right turn the character (and with it the camera). E/Enter/Space interact, C/Escape cancel. The actions exist (`src/core/actions.ts`); new is only how the room reads them (turn instead of strafe).
+- **Phone controls:** on-screen buttons: forward, backward, turn left, turn right, plus an interact button. They set the same actions as the keyboard. Buttons only: no tap on the ground to walk (unlike the entrance garden). The buttons appear only on touch devices and only in the room `leviathan`.
+- **Character:** the ghost wears a captain's hat in this room.
+- **Boat:** when the character walks into the sea, a small boat appears under it automatically and it moves on the water by boat. Back on land, the boat disappears automatically.
+- **Look:** prototype 4 "two moods" (attachment `4.html` in DIT-1065). Island (act 1) sunny and warm; high seas (act 2) stormy: dark sea, grey clouds, waves. The change of mood lies at the beach.
+- **Transition:** **door zoom** (prototype `door.html` in DIT-1082). The camera flies to the door of house 1 and into it, the picture goes dark, the Leviathan room fades in. About 1 second, no white flash. Going back plays the same animation in reverse: out of the dark the camera zooms out of the door, the ghost stands in front of house 1. With `prefers-reduced-motion`: only a short fade, no zoom.
+- **Way back:** door **and** menu. At the start point on the island stands a small hut; when the ghost walks in, it goes back to the entrance garden. Also a menu entry "Back to the entrance garden" (`RoomModule.exitTo`, as in `hub-optcg`). Both play the door zoom in reverse; afterwards the ghost stands at the `approach` of house 1 (`ctx.arrivedFrom`).
+- **Content in the first step:** **two placeholder spots**, one on the island, one at sea. Near a spot, E/Enter/Space (or the interact button) opens the large card (`RoomContext.setCard`, as in `hub-optcg`) with a placeholder title and text. C/Escape, the X or a tap next to the card closes it; while it is open, the character stands still. Texts: keys `leviathan.spot.<id>.title/text` (`island`, `sea`). Real content replaces them later.
+- **Languages:** all texts are translation keys, English main language, German translation (room title `room.leviathan.title`: "Leviathan").
+- **Devices:** desktop (keyboard, click) and phone (on-screen buttons).
+- **Test data:** invented content only.
+
+## Non-goals
+
+- Further project rooms.
+- The real content of the room (texts, images, videos about the project); it replaces the placeholders in a later step.
+- On-screen buttons in other rooms (the entrance garden keeps tapping).
+- Deploy to the server.
+
+## Risks
+
+- **Camera behind the character** is new in the project (the entrance garden has a fixed oblique view): own camera logic, camera collision, testing on the phone.
+- **Door zoom across two rooms:** the animation starts in the entrance garden and ends in the new room. The room switch (`ctx.goTo`) must wait for it without keys getting stuck.
+- **Phone performance:** waves and clouds must not lower the frame rate much.
+
+## Acceptance criteria (checked automatically)
+
+Unit tests (Vitest) for `src/core`, browser tests (Playwright, all projects) for the flow.
+
+1. **Entry:** house 1 is called "Leviathan" (DE and EN), also in the projects list. When the ghost walks to the door of house 1 (or house 1 is chosen in the list), the hash becomes `#/leviathan` and `window.__game.state()` reports the room `leviathan`.
+2. **Direct link:** `#/leviathan` loads the room directly, without console errors.
+3. **Door zoom:** switching there and back runs a transition phase (in the state, e.g. `transition: 'in' | 'out' | null`), 0.8–1.5 s; afterwards it is `null`. No white picture (screenshot of the centre during the phase: dark, not white).
+4. **Controls:** W/Arrow up moves the character forward in its facing direction, S backward; A/D turn it (angle in the state changes, position does not). Unit test of the movement logic.
+5. **Camera:** the camera stands behind the character (unit test: position from character and angle). It follows smoothly: no jump above a threshold per frame. With an obstacle between character and camera, the distance is smaller (unit test).
+6. **Land, beach, sea:** unit test for the diagonal: points on one side are land, on the other sea. The character does not leave the room edge.
+7. **Boat:** when the character goes into the sea (by `teleport` or walking), the state reports `boat: true`; back on land `boat: false`.
+8. **Captain's hat:** the ghost wears the hat in `leviathan`, not in the entrance garden (object in the scene, in the state or checkable by a test).
+9. **Way back by door:** when the ghost walks into the hut at the start point, the room becomes `entrance`; the ghost stands at the `approach` of house 1.
+10. **Way back by menu:** in `leviathan` the menu has the entry "Back to the entrance garden" / "Zurück zum Vorraum"; it leads to the entrance garden, the ghost stands in front of house 1.
+11. **Placeholder spots:** near the spots `island` and `sea`, E/Enter/Space opens the card with the placeholder text; C/Escape, X and a tap next to it close it. Away from the spots, E does nothing. The character does not move while the card is open.
+12. **Phone buttons:** in the project "phone" (touch), five buttons are visible in `leviathan` (forward, backward, left, right, interact); holding one moves or turns the character, the interact button opens the card at a spot. They are not visible on desktop or in the entrance garden. A tap on the ground does not move the character in this room.
+13. **Languages:** `de.ts` has the same keys as `en.ts` (type check); all new texts are keys.
+14. **Quality:** `npm run lint`, `typecheck`, `test` (coverage gate 80 % in `src/core`), `build`, `audit` green; Firefox without WebGL shows the notice instead of crashing.
+
+## Tasks (Gimli, one pull request each)
+
+1. **Room base:** module `leviathan`, island/beach/sea in the look of prototype 4, ghost with captain's hat, controls (forward/backward/turn), camera behind the character with collision, boat, hut as way back, menu entry, house 1 with `targetRoom` and title "Leviathan". Room switch without animation at first. Criteria 1, 2, 4–10, 13, 14.
+2. **Door zoom** there and back, including `prefers-reduced-motion`. Criterion 3. Waits for 1.
+3. **Phone buttons** in `leviathan`. Criterion 12. Waits for 1.
+4. **Placeholder spots** with the card. Criterion 11. Waits for 1.
+
+Every pull request over about 300 lines also gets a review by Elrond.
+
+---
+
+# Feature plan: room "Reset" (round stone room, 2D from above)
+
+Status: **accepted** (owner, 2026-12-28, DIT-1062, plan revision 8).
+
+## Goal
+
+A new room: a round stone room with torches on the walls, like the first room you enter in an adventure. The character is seen from above. Three companions stand in the room. This plan builds **only the room**. The story (texts, dialogues, puzzles) is content and comes later in its own plan; the owner's Ink story is not finished yet.
+
+## Decided
+
+- **Room id:** `reset`, URL `#/reset` (English, independent of the locale). Title key `room.reset.title` (EN/DE).
+- **Entry:** house 3 in the entrance garden gets `targetRoom: 'reset'` (`src/rooms/entrance/config.ts`) and the title "Reset" (`house.project3.title`, also in the projects list). The other houses do not change.
+- **Tech:** room module `src/rooms/reset/` on the existing core (Three.js, TypeScript, actions instead of keys). Pure logic (movement in the circle, obstacles, paths, camera) in `src/core/` with unit tests.
+- **View:** 2D from above (orthographic camera looking straight down). The room is a real circle.
+- **Camera:** follows the character smoothly (no jumps). It stays in the room: outside the wall the screen shows only as much darkness as it needs.
+- **Look:** round shapes, no pixel look. Stone floor and stone wall, torches with warm light.
+- **Colours:** like prototype 3 "torch night": dark room, warm circles of torch light, no daylight.
+- **Display style:** version C "pop-up (layers)": a few large paper layers with soft shadows, the centre lies lower. Calm, easy to read, few parts. Characters and objects are flat paper shapes.
+- **Controlled character:** the ghost (as in the entrance garden), seen from above, with the coral ring. As a sign of the cheeky dwarf woman of the story it holds a **small dagger**.
+- **Companions**, near the centre of the room, flat paper shapes, no objects:
+  - **Aldir**, a half-elf from the north (tall, slim, pointed ears).
+  - **the dwarf** (broad, beard).
+  - **the halfling** (small, round).
+  - They are obstacles: the character walks around them.
+- **Room elements:** large round room with a vaulted ceiling; torches symmetric at equal angles (8 places), but **one torch is missing**; a **large passage**, wide enough for a wagon; to its left, high on the wall, a **shaft**, **visible from the start**.
+- **Controls:** WASD/arrows move; click/tap on the floor walks there around obstacles (desktop and phone). The wall is a limit; the character never leaves the circle and slides along the wall. E/Enter/Space and C/Escape are wired as actions but show no texts yet (comes with the content).
+- **Way back:** walking into the large passage leads back to the entrance garden; the ghost stands at the `approach` of house 3. Also a menu entry back (`RoomModule.exitTo`, as in `hub-optcg`). Escape stays "cancel", not "leave the room".
+- **Spots for later:** the three companions, the gap of the missing torch, the shaft and the passage are named spots (position, radius) in `src/rooms/reset/config.ts`, without text: `aldir`, `dwarf`, `halfling`, `missingTorch`, `shaft`, `passage`.
+- **No made-up objects:** bow, staff, shield, rug, barrel and crates from the prototypes are not built.
+- **Shadow question:** not asked in this room; the light circles are painted, no real shadows.
+- **Languages:** all new texts (room title, house title) EN/DE (type check).
+
+## Non-goals
+
+- Story and content: texts, dialogues, voice, awakening scene, puzzles, Ink engine.
+- Further rooms (tavern, gold room, dragon), glasses (neon mode).
+- Changes to the other houses.
+- Deploy to the server.
+
+## Risks
+
+- **Phone performance:** real point lights for the torches are expensive. So the light is painted soft circles (textures/shader), not 8 point lights.
+- **Path finding in the circle:** reuse A* from `src/core/pathfind.ts` (grid over the circle), do not build a new one.
+
+## Acceptance criteria (checked automatically)
+
+Unit tests (Vitest, `src/core`, gate 80 %):
+
+1. Movement: a position outside the circle (minus the character radius) is put back on the edge; the character slides along the wall instead of stopping.
+2. Obstacles: the character cannot walk into a companion (distance ≥ sum of the radii).
+3. Path: a click behind a companion gives a path that crosses no companion and not the wall; a click outside the circle aims at the nearest point inside.
+4. Camera: follows the character smoothly; the picture centre is limited so the room edge never comes further into the picture than needed.
+5. Config: 8 torch places at equal angles, exactly one empty; the shaft lies left of the passage; all spots lie inside the circle.
+
+Browser tests (Playwright: Chromium, Firefox, WebKit, phone):
+
+6. In the entrance garden, tap house 3 (or choose it in the projects list): the ghost walks to the door, then `#/reset` is active and `window.__game.state()` reports the room `reset`.
+7. In the room, holding W/Arrow up moves the character; holding one direction for long, the character stays in the circle (position polled).
+8. Click/tap on the floor behind a companion: the character arrives there (polled) without overlapping a companion.
+9. Walking into the large passage, and the menu entry back: the room `entrance` is active, the ghost stands in front of house 3.
+10. The other houses behave as before.
+11. Languages DE/EN: room title "Reset" and house title in both languages; `de.ts` has the same keys as `en.ts` (type check).
+12. Screenshot of the room (desktop and phone) on the task: circle, 7 torches with a gap, passage, shaft, three companions, ghost with dagger and coral ring.
+
+Also: CI job `quality` green; `CLAUDE.md` describes the new room briefly (structure section).
+
+## Tasks
+
+One task for Gimli, one pull request (room module, core logic, door of house 3, i18n, tests, `CLAUDE.md`). Over about 300 lines also a review by Elrond.
