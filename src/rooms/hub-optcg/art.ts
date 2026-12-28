@@ -4,7 +4,16 @@ import {
   NearestFilter,
   SRGBColorSpace,
 } from 'three';
-import { TILE_PX, kindAt, type TileGrid } from '../../core/tilegrid';
+import type { Facing } from '../../core/interact';
+import { TILE_PX, kindAt, type Tile, type TileGrid } from '../../core/tilegrid';
+import {
+  HUB_BARRELS,
+  HUB_COUNTER,
+  HUB_PEOPLE,
+  HUB_TABLES,
+  HUB_WALL,
+  type Person,
+} from './config';
 
 /** Four greys (manga look) and the only colours of the room so far: the straw hat. */
 export const GREY = {
@@ -15,11 +24,10 @@ export const GREY = {
 } as const;
 const HAT = '#f2c230';
 const BAND = '#d8452e';
-const CHEEK = '#e9a1a1';
 
-export type Facing = 'up' | 'down' | 'left' | 'right';
+export type { Facing };
 
-/** Own pixel art: the ghost with a straw hat, 16×16. K black, W white, Y hat, R band, P cheek. */
+/** Own pixel art: the ghost with a straw hat, 16×16. K black, W white, Y hat, R band, P cheek (grey: only the hat is colour). */
 const BODY_BACK = [
   '..KWWWWWWWWWWK..',
   '..KWWWWWWWWWWK..',
@@ -76,7 +84,7 @@ const SPRITE_COLORS: Readonly<Record<string, string>> = {
   W: GREY.white,
   Y: HAT,
   R: BAND,
-  P: CHEEK,
+  P: GREY.light,
 };
 
 function pixelTexture(canvas: HTMLCanvasElement): CanvasTexture {
@@ -152,20 +160,6 @@ function drawWall(g: Ctx, x: number, y: number, below: boolean): void {
   }
 }
 
-function drawObstacle(g: Ctx, x: number, y: number): void {
-  drawFloor(g, x, y, 0, 0);
-  g.fillStyle = GREY.black;
-  g.fillRect(x + 1, y + 1, 14, 14);
-  g.fillStyle = GREY.dark;
-  g.fillRect(x + 2, y + 2, 12, 12);
-  g.fillStyle = GREY.light;
-  // Crate lid and cross.
-  g.fillRect(x + 2, y + 2, 12, 2);
-  g.fillRect(x + 7, y + 4, 2, 10);
-  g.fillStyle = GREY.black;
-  g.fillRect(x + 2, y + 4, 12, 1);
-}
-
 function drawDoor(g: Ctx, x: number, y: number, left: boolean): void {
   g.fillStyle = GREY.light;
   g.fillRect(x, y, TILE_PX, TILE_PX);
@@ -190,7 +184,7 @@ export function roomTexture(grid: TileGrid): CanvasTexture {
             drawWall(g, x, y, kindAt(grid, c, r + 1) !== 'wall');
             break;
           case 'obstacle':
-            drawObstacle(g, x, y);
+            drawFloor(g, x, y, c, r);
             break;
           case 'door':
             drawDoor(g, x, y, kindAt(grid, c - 1, r) !== 'door');
@@ -200,6 +194,196 @@ export function roomTexture(grid: TileGrid): CanvasTexture {
         }
       }
     }
+    drawFurniture(g);
   }
   return pixelTexture(canvas);
+}
+
+const rect = (
+  g: Ctx,
+  color: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) => {
+  g.fillStyle = color;
+  g.fillRect(x, y, w, h);
+};
+
+/** Screentone: a checkerboard of dots, the manga way to shade. */
+function tone(
+  g: Ctx,
+  color: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  g.fillStyle = color;
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++)
+      if ((x + i + y + j) % 2 === 0) g.fillRect(x + i, y + j, 1, 1);
+}
+
+function drawTable(g: Ctx, t: Tile): void {
+  const x = t.c * TILE_PX;
+  const y = t.r * TILE_PX;
+  rect(g, GREY.black, x + 1, y + 1, 30, 13);
+  rect(g, GREY.light, x + 2, y + 2, 28, 8);
+  // Planks.
+  rect(g, GREY.dark, x + 2, y + 6, 28, 1);
+  rect(g, GREY.dark, x + 10, y + 2, 1, 4);
+  rect(g, GREY.dark, x + 21, y + 7, 1, 3);
+  // Front edge in shade.
+  rect(g, GREY.dark, x + 2, y + 10, 28, 3);
+  // Cards: two white ones and a fan.
+  for (const [cx, cy] of [
+    [6, 3],
+    [20, 3],
+    [14, 7],
+  ] as const) {
+    rect(g, GREY.black, x + cx, y + cy, 5, 4);
+    rect(g, GREY.white, x + cx + 1, y + cy + 1, 3, 2);
+  }
+  rect(g, GREY.black, x + 13, y + 3, 1, 1);
+  // Shadow on the floor in front of the table.
+  tone(g, GREY.dark, x + 2, y + 14, 29, 2);
+}
+
+function drawBarrel(g: Ctx, t: Tile): void {
+  const x = t.c * TILE_PX;
+  const y = t.r * TILE_PX;
+  tone(g, GREY.dark, x + 3, y + 14, 12, 2);
+  for (let j = 0; j < 15; j++)
+    for (let i = 0; i < 15; i++) {
+      const d = Math.hypot(i - 7, j - 7);
+      if (d > 7.2) continue;
+      g.fillStyle =
+        d > 6.2
+          ? GREY.black
+          : d > 4.5
+            ? GREY.dark
+            : d > 3.5
+              ? GREY.black
+              : GREY.light;
+      g.fillRect(x + 1 + i, y + j, 1, 1);
+    }
+  // Staves across the lid.
+  rect(g, GREY.dark, x + 8, y + 4, 1, 7);
+  rect(g, GREY.dark, x + 5, y + 6, 7, 1);
+}
+
+function drawCounter(g: Ctx): void {
+  const first = HUB_COUNTER[0];
+  if (!first) return;
+  const x = first.c * TILE_PX;
+  const y = first.r * TILE_PX;
+  const w = HUB_COUNTER.length * TILE_PX;
+  rect(g, GREY.black, x, y + 2, w, 14);
+  rect(g, GREY.light, x + 1, y + 3, w - 2, 6);
+  rect(g, GREY.dark, x + 1, y + 9, w - 2, 6);
+  for (let i = 8; i < w; i += 8) rect(g, GREY.black, x + i, y + 10, 1, 5);
+  rect(g, GREY.white, x + 1, y + 3, w - 2, 1);
+  // Mugs on the counter.
+  for (const mx of [6, 24, 44]) {
+    rect(g, GREY.black, x + mx, y + 4, 5, 5);
+    rect(g, GREY.white, x + mx + 1, y + 5, 3, 3);
+    rect(g, GREY.black, x + mx + 5, y + 5, 1, 3);
+  }
+}
+
+/** A person, 16×16: head, hair or cap by variant, shirt, cards in hand. */
+function drawPerson(g: Ctx, p: Person): void {
+  const x = p.tile.c * TILE_PX;
+  const y = p.tile.r * TILE_PX;
+  const v = p.variant;
+  const shirt = v % 2 === 0 ? GREY.dark : GREY.light;
+  tone(g, GREY.dark, x + 3, y + 14, 11, 2);
+  // Body and arms.
+  rect(g, GREY.black, x + 3, y + 8, 10, 7);
+  rect(g, shirt, x + 4, y + 9, 8, 5);
+  rect(g, GREY.black, x + 6, y + 9, 4, 1);
+  // Head.
+  rect(g, GREY.black, x + 4, y + 1, 8, 8);
+  rect(g, GREY.white, x + 5, y + 3, 6, 5);
+  // Eyes look toward `look`; the sideways ones sit closer to that side.
+  const dx = p.look === 'right' ? 1 : p.look === 'left' ? -1 : 0;
+  rect(g, GREY.black, x + 6 + dx, y + 5, 1, 2);
+  rect(g, GREY.black, x + 9 + dx, y + 5, 1, 2);
+  // Hair and hats differ per variant.
+  if (v === 0) rect(g, GREY.black, x + 5, y + 2, 6, 2);
+  if (v === 1) {
+    rect(g, GREY.dark, x + 5, y + 2, 6, 2);
+    rect(g, GREY.dark, x + 4, y + 3, 1, 5);
+    rect(g, GREY.dark, x + 11, y + 3, 1, 5);
+  }
+  if (v === 2) {
+    rect(g, GREY.black, x + 4, y + 1, 8, 3);
+    rect(g, GREY.dark, x + 5, y + 2, 6, 1);
+    rect(g, GREY.black, x + 3, y + 4, 10, 1);
+  }
+  if (v === 3) {
+    tone(g, GREY.dark, x + 5, y + 2, 6, 2);
+    rect(g, GREY.white, x + 7, y + 7, 2, 1);
+  }
+  // Cards held toward the table.
+  if (p.kind === 'player') {
+    const cx = p.look === 'right' ? x + 12 : x + 1;
+    rect(g, GREY.black, cx, y + 10, 3, 4);
+    rect(g, GREY.white, cx + (p.look === 'right' ? 0 : 1), y + 11, 2, 2);
+  }
+}
+
+function drawBarkeeper(g: Ctx, p: Person): void {
+  drawPerson(g, p);
+  const x = p.tile.c * TILE_PX;
+  const y = p.tile.r * TILE_PX;
+  // Bandana and apron.
+  rect(g, GREY.black, x + 4, y + 1, 8, 3);
+  rect(g, GREY.white, x + 5, y + 2, 2, 1);
+  rect(g, GREY.white, x + 8, y + 2, 2, 1);
+  rect(g, GREY.white, x + 5, y + 10, 6, 4);
+}
+
+function drawWallItem(g: Ctx, kind: 'poster' | 'wheel', c: number): void {
+  const x = c * TILE_PX;
+  const y = 0;
+  if (kind === 'poster') {
+    rect(g, GREY.black, x + 2, y + 1, 12, 14);
+    rect(g, GREY.white, x + 3, y + 2, 10, 12);
+    rect(g, GREY.black, x + 4, y + 3, 8, 2);
+    // A scribbled face and two lines of text.
+    rect(g, GREY.black, x + 6, y + 6, 4, 4);
+    rect(g, GREY.light, x + 7, y + 7, 2, 2);
+    tone(g, GREY.dark, x + 4, y + 10, 8, 1);
+    rect(g, GREY.dark, x + 5, y + 12, 6, 1);
+    return;
+  }
+  // Ship's wheel: ring, hub and eight spokes with handles.
+  for (let j = 0; j < 16; j++)
+    for (let i = 0; i < 16; i++) {
+      const d = Math.hypot(i - 7.5, j - 7.5);
+      if (d > 4.5 && d <= 5.7) rect(g, GREY.light, x + i, y + j, 1, 1);
+      else if (d <= 1.6) rect(g, GREY.white, x + i, y + j, 1, 1);
+    }
+  rect(g, GREY.light, x + 7, y + 1, 2, 14);
+  rect(g, GREY.light, x + 1, y + 7, 14, 2);
+  for (const [i, j] of [
+    [3, 3],
+    [12, 3],
+    [3, 12],
+    [12, 12],
+  ] as const)
+    rect(g, GREY.light, x + i, y + j, 1, 1);
+}
+
+function drawFurniture(g: Ctx): void {
+  for (const w of HUB_WALL) drawWallItem(g, w.kind, w.c);
+  drawCounter(g);
+  for (const t of HUB_TABLES) drawTable(g, t);
+  for (const b of HUB_BARRELS) drawBarrel(g, b);
+  for (const p of HUB_PEOPLE)
+    if (p.kind === 'barkeeper') drawBarkeeper(g, p);
+    else drawPerson(g, p);
 }

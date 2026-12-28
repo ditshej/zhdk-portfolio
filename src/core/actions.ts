@@ -104,6 +104,11 @@ export class ActionTracker {
     return state;
   }
 
+  /** A cancel that did not come from a key (e.g. a tap on the text box). */
+  pressCancel(): void {
+    this.cancelPressed = true;
+  }
+
   /** Called by a room when it reached the target. */
   clearTarget(): void {
     this.target = null;

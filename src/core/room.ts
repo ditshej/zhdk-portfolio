@@ -21,6 +21,8 @@ export interface RoomContext {
   arrivedFrom: string | null;
   /** Leaves for another room (changes the URL hash). */
   goTo(roomId: string): void;
+  /** Shows the text box at the bottom of the handheld picture with this text, or hides it with null. */
+  setDialog(text: string | null): void;
   /** Shows a short notice made of these keys (joined by the menu), or hides it with null. */
   setNotice(keys: readonly TranslationKey[] | null): void;
 }

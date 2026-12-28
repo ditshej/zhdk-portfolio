@@ -22,6 +22,15 @@ export const de: Messages = {
   'room.entrance.title': 'Vorraum',
   'room.hub-optcg.title': 'hub.optcg.ch',
   'room.hub-optcg.back': 'Zurück zum Vorraum',
+  'hub.talk.barkeeper': 'Willkommen! Setz dich, ich bringe was.',
+  'hub.talk.player1': 'Pst! Ich gewinne gleich.',
+  'hub.talk.player2': 'Bin ich dran? Einen Moment.',
+  'hub.talk.player3': 'Ich bluffe nie. Nie. Ehrlich.',
+  'hub.talk.player4': 'Schöner Raum, oder? Karten bis spät.',
+  'hub.talk.player5': 'Mein Deck ist fast fertig. Fast.',
+  'hub.talk.player6': 'Komm später, ich spiele eine Runde.',
+  'hub.talk.player7': 'Die Fässer? Nur Wasser. Vielleicht.',
+  'hub.talk.player8': 'Setz dich. Oder nicht. Du entscheidest.',
   'house.project1.title': 'Projekt 1',
   'house.project2.title': 'Projekt 2',
   'house.project3.title': 'Projekt 3',
@@ -30,5 +39,7 @@ export const de: Messages = {
   'entrance.doorClosed': 'Bald geöffnet',
   'hud.hint':
     'Bewegen: WASD oder Pfeiltasten · Tippen/Klicken auf den Boden: Ziel',
+  'hud.hintTalk':
+    'Bewegen: WASD oder Pfeiltasten · E/Enter/Leertaste: sprechen · C/Esc: schliessen',
   'hud.hintTouch': 'Tippe auf den Boden, um zu laufen',
 };

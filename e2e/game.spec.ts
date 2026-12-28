@@ -52,8 +52,15 @@ test('menu works with the keyboard and Escape closes it', async ({ page }) => {
   await page.getByTestId('menu-button').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('menu-panel')).toBeVisible();
-  await page.keyboard.press('Tab');
-  await page.locator('[data-room-id="test-a"]').focus();
+  // Reach the entry for test room A with Tab alone (no jump with focus()).
+  const target = page.locator('[data-room-id="test-a"]');
+  for (
+    let i = 0;
+    i < 12 && !(await target.evaluate((el) => el === document.activeElement));
+    i++
+  )
+    await page.keyboard.press('Tab');
+  await expect(target).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/test-a$/);
   await expect(page.getByTestId('menu-panel')).toBeHidden();

@@ -19,6 +19,15 @@ export const en = {
   'room.entrance.title': 'Entrance garden',
   'room.hub-optcg.title': 'hub.optcg.ch',
   'room.hub-optcg.back': 'Back to the entrance garden',
+  'hub.talk.barkeeper': 'Welcome! Take a seat, I bring a drink.',
+  'hub.talk.player1': 'Shh! I am about to win this one.',
+  'hub.talk.player2': 'Is it my turn? Give me a second.',
+  'hub.talk.player3': 'I never bluff. Never. Really.',
+  'hub.talk.player4': 'Nice room, right? Cards all night.',
+  'hub.talk.player5': 'My deck is nearly done. Nearly.',
+  'hub.talk.player6': 'Come back later, I play a round.',
+  'hub.talk.player7': 'The barrels? Only water. Maybe.',
+  'hub.talk.player8': 'Sit down. Or do not. Your call.',
   'house.project1.title': 'Project 1',
   'house.project2.title': 'Project 2',
   'house.project3.title': 'Project 3',
@@ -26,5 +35,7 @@ export const en = {
   'house.project5.title': 'Project 5',
   'entrance.doorClosed': 'Opening soon',
   'hud.hint': 'Move: WASD or arrow keys · Tap/click the floor: set target',
+  'hud.hintTalk':
+    'Move: WASD or arrow keys · E/Enter/Space: talk · C/Esc: close',
   'hud.hintTouch': 'Tap the floor to walk',
 };

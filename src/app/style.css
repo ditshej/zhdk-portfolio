@@ -272,4 +272,40 @@ canvas {
   height: auto;
   image-rendering: pixelated;
   box-shadow: 0 0 0 0.6rem #1b1f22;
+  /* Chromium (software GL) otherwise paints a mirrored dark block under an overlapping text box;
+     an identity filter keeps the canvas out of that compositing path. */
+  filter: brightness(1);
+}
+
+/* Text box of the handheld rooms: --k screen pixels per game pixel. Double frame = 3k border. */
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('./fonts/press-start-2p.woff2') format('woff2');
+  font-display: swap;
+}
+
+.textbox {
+  --k: 2;
+  position: fixed;
+  left: 50%;
+  bottom: calc(50% - 72px * var(--k));
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: calc(152px * var(--k));
+  margin-bottom: calc(4px * var(--k));
+  padding: calc(3px * var(--k)) calc(4px * var(--k));
+  border: calc(3px * var(--k)) double #14141a;
+  background: #f2f2f2;
+  color: #14141a;
+  font-family: 'Press Start 2P', monospace;
+  font-size: calc(8px * var(--k));
+  line-height: calc(12px * var(--k));
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  z-index: 5;
+}
+
+.textbox[hidden] {
+  display: none;
 }
