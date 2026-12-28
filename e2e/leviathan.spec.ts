@@ -148,6 +148,7 @@ test.describe('leviathan room', () => {
       0.01,
     );
     expect(start.room).toBe('leviathan');
+    expect(after.hat).toBeFalsy();
   });
 
   test('the menu entry leads back in front of house no. 1', async ({
@@ -161,6 +162,7 @@ test.describe('leviathan room', () => {
     await expect.poll(() => room(page)).toBe('entrance');
     const s = await state(page);
     expect(dist(s.ghost, (await firstHouse(page)).approach)).toBeLessThan(0.01);
+    expect(s.hat).toBeFalsy();
   });
 });
 

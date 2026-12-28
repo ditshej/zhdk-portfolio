@@ -92,15 +92,23 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   const house = start.houses[2];
   const before = route?.[route.length - 2];
   if (!route || !house || !before) throw new Error('no route');
-  await page.evaluate(
-    ([x, z]) => window.__game?.teleport(x as number, z as number),
-    [before.x, before.z],
-  );
   // Aim closer to the door than `approach`, so the dead zone stays inside the reach.
   const last = {
     x: house.door.x + 0.6 * (house.approach.x - house.door.x),
     z: house.door.z + 0.6 * (house.approach.z - house.door.z),
   };
+  // Start about 1.2 units before the last point, on the way in, so no obstacle lies in between.
+  const len = Math.hypot(before.x - last.x, before.z - last.z) || 1;
+  const startAt = {
+    x: last.x + (1.2 * (before.x - last.x)) / len,
+    z: last.z + (1.2 * (before.z - last.z)) / len,
+  };
+  await page.evaluate(
+    ([x, z]) => window.__game?.teleport(x as number, z as number),
+    [startAt.x, startAt.z],
+  );
+  // Slow time: no frame can carry the ghost far past the target, even under load.
+  await page.evaluate(() => window.__game?.setTimeScale(0.25));
   for (let i = 0; i < 60; i++) {
     const cur = await state(page);
     const dx = last.x - cur.ghost.x;
@@ -114,14 +122,19 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
       Math.abs(up) > 0.15 ? (up > 0 ? 'w' : 's') : null,
     ].filter((k): k is string => k !== null);
     for (const k of keys) await page.keyboard.down(k);
-    // Hold until the ghost moved a little (not a fixed time).
+    // Hold until the ghost moved a little or stands at the door (not a fixed time).
     await expect
-      .poll(async () => dist((await state(page)).ghost, cur.ghost), {
-        timeout: 5_000,
-      })
-      .toBeGreaterThan(0.15);
+      .poll(
+        async () => {
+          const n = await state(page);
+          return n.nearHouse !== null || dist(n.ghost, cur.ghost) > 0.1;
+        },
+        { timeout: 10_000, intervals: [20] },
+      )
+      .toBe(true);
     for (const k of keys) await page.keyboard.up(k);
   }
+  await page.evaluate(() => window.__game?.setTimeScale(1));
   await expect
     .poll(async () => (await state(page)).nearHouse, { timeout: 5_000 })
     .not.toBeNull();

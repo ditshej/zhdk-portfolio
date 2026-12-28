@@ -54,6 +54,7 @@ function createLeviathan(): Room {
   let moving = false;
   let leaving = false;
   let mood = 0;
+  let fog: Fog | null = null;
 
   const publishCamera = (): void => {
     if (!ctx) return;
@@ -65,7 +66,14 @@ function createLeviathan(): Room {
     if (!ctx || !world) return;
     const look = lookAt(mood);
     ctx.setBackground(look.fog);
-    ctx.scene.fog = new Fog(look.fog, look.fogNear, look.fogFar);
+    // One Fog object for the whole visit: a new one per frame forces a program check on every material.
+    if (!fog) {
+      fog = new Fog(look.fog, look.fogNear, look.fogFar);
+      ctx.scene.fog = fog;
+    }
+    fog.color.setHex(look.fog);
+    fog.near = look.fogNear;
+    fog.far = look.fogFar;
     world.sun.intensity = look.sun;
     world.hemi.intensity = look.hemi;
     world.seaMaterial.color.setHex(look.sea);
@@ -107,6 +115,7 @@ function createLeviathan(): Room {
       time = 0;
       leaving = false;
       moving = false;
+      fog = null;
       mood = moodAt(figure);
       root = new Group();
       world = buildWorld();
