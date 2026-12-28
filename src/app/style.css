@@ -479,3 +479,48 @@ canvas {
   pointer-events: none;
   z-index: 6;
 }
+
+/* Leviathan room: walk, turn and interact buttons (touch devices only). */
+.lev-pad {
+  position: fixed;
+  left: max(0.75rem, env(safe-area-inset-left));
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.lev-pad > * {
+  pointer-events: auto;
+}
+
+.lev-group {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.lev-turn {
+  grid-template-columns: repeat(2, 64px);
+}
+
+.lev-move {
+  grid-template-columns: 64px;
+}
+
+@media not (pointer: coarse) {
+  .lev-pad {
+    display: none;
+  }
+}
+
+.lev-btn {
+  min-width: 64px;
+  min-height: 64px;
+  font-size: 1.5rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
