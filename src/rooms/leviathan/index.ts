@@ -38,6 +38,7 @@ import {
   type LeviathanSpot,
 } from './config';
 import { createCaptainHat } from './hat';
+import { createLeviathanUi, type LeviathanUi } from './ui';
 import { COLORS, lerpColor, lookAt } from './palette';
 import {
   buildWorld,
@@ -87,7 +88,9 @@ function createLeviathan(): Room {
   let markers: Group[] = [];
   /** The spot whose card is open (null: closed). */
   let cardSpot: LeviathanSpot | null = null;
+  let ui: LeviathanUi | null = null;
   let stopLocale: (() => void) | null = null;
+  let interacts = 0;
 
   const cardView = (spot: LeviathanSpot, c: RoomContext): CardView => ({
     color: spot.color,
@@ -164,6 +167,7 @@ function createLeviathan(): Room {
       leaving = false;
       moving = false;
       fog = null;
+      interacts = 0;
       mood = moodAt(figure);
       root = new Group();
       world = buildWorld();
@@ -174,13 +178,17 @@ function createLeviathan(): Room {
       markers = SPOTS.map(createSpotMarker);
       root.add(world.group, createRim(), boat, ghost, ...markers);
       cardSpot = null;
-      stopLocale = context.onLocale(() => {
-        if (cardSpot) context.setCard(cardView(cardSpot, context));
-      });
       context.scene.add(root);
       applyLook();
       place();
       publishCamera();
+      ui = createLeviathanUi(context.text, (a, on) =>
+        context.holdAction(a, on),
+      );
+      stopLocale = context.onLocale(() => {
+        ui?.relabel();
+        if (cardSpot) context.setCard(cardView(cardSpot, context));
+      });
     },
 
     update(dt, actions: ActionState) {
@@ -188,6 +196,7 @@ function createLeviathan(): Room {
       time += dt;
       // Only the buttons and keys move the walker here: no tapping on the ground.
       if (actions.target) ctx.clearTarget();
+      if (actions.interact) interacts += 1;
       // While the card is open the walker stands still; C/Escape closes it.
       if (cardSpot) {
         if (actions.cancel) closeCard();
@@ -240,6 +249,8 @@ function createLeviathan(): Room {
       stopLocale = null;
       cardSpot = null;
       markers = [];
+      ui?.dispose();
+      ui = null;
       if (ctx) {
         ctx.setCard(null);
         ctx.setBackground(null);
@@ -260,6 +271,7 @@ function createLeviathan(): Room {
         angle: figure.heading,
         boat: isSea(figure),
         hat: ghost?.children.some((c) => c.userData['role'] === 'hat') ?? false,
+        interacts,
         terrain: terrainAt(figure),
         mood,
         ghost: { x: figure.x, z: figure.z },

@@ -86,7 +86,6 @@ export const de: Messages = {
   'room.leviathan.title': 'Leviathan',
   'room.leviathan.back': 'Zurück zum Vorraum',
   'leviathan.hint': 'Laufen: W/S oder ↑/↓ · Drehen: A/D oder ←/→',
-  'leviathan.hintTouch': 'Knöpfe zum Laufen und Drehen folgen bald',
   'leviathan.spot.island.title': 'Inselaufenthalt',
   'leviathan.spot.island.text':
     'Platzhalter: Hier wird der erste Akt des Projekts erzählt.',
@@ -94,4 +93,10 @@ export const de: Messages = {
   'leviathan.spot.sea.text':
     'Platzhalter: Hier wird der zweite Akt des Projekts erzählt.',
   'leviathan.card.close': 'Schliessen',
+  'leviathan.hintTouch': 'Knöpfe gedrückt halten zum Laufen und Drehen',
+  'leviathan.forward': 'Vorwärts laufen',
+  'leviathan.backward': 'Rückwärts laufen',
+  'leviathan.turnLeft': 'Nach links drehen',
+  'leviathan.turnRight': 'Nach rechts drehen',
+  'leviathan.interact': 'Interagieren',
 };

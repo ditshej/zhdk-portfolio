@@ -76,10 +76,14 @@ export class ActionTracker {
     if (action) this.held.delete(action);
   }
 
-  /** Holds or releases a movement action from an on-screen button. */
+  /** Holds or releases a movement action from an on-screen button; interact presses once. */
   hold(action: Action, on: boolean): void {
-    if (action === 'interact' || action === 'cancel' || action === 'glasses')
+    // Interact is a one-shot press (as the key is); the others cannot be held.
+    if (action === 'interact') {
+      if (on) this.interactPressed = true;
       return;
+    }
+    if (action === 'cancel' || action === 'glasses') return;
     if (on) this.held.add(action);
     else this.held.delete(action);
   }
