@@ -54,6 +54,8 @@ export const de: Messages = {
   'hud.hintTalk':
     'Bewegen: WASD oder Pfeiltasten · E/Enter/Leertaste: sprechen · C/Esc: schliessen',
   'hud.hintTouch': 'Tippe auf den Boden, um zu laufen',
+  'room.mirror-garden.title': 'Spiegel-Garten',
+  'room.mirror-garden.back': 'Zurück zum Vorraum',
   'room.creativity.title': 'Kreativität',
   'creativity.glasses': 'Brille: zwischen Toon und Neon wechseln',
   'entrance.doorOpen': 'E drücken oder tippen zum Eintreten',

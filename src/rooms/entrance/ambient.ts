@@ -39,7 +39,12 @@ export interface Ambient {
  * butterflies above the flowers. Geometry is shared; the whole thing costs a
  * handful of draw calls and moves only transforms.
  */
-export function createAmbient(layout: ParkLayout, garden: Object3D): Ambient {
+export function createAmbient(
+  layout: ParkLayout,
+  garden: Object3D,
+  options: { butterflies?: boolean; ringColor?: number } = {},
+): Ambient {
+  const { butterflies = true, ringColor = PARK.pondRing } = options;
   const group = new Group();
   const pond: Circle = layout.plan.pond;
   // Looked up once: a name search walks the whole scene.
@@ -52,7 +57,7 @@ export function createAmbient(layout: ParkLayout, garden: Object3D): Ambient {
     const mesh = new Mesh(
       ringGeometry,
       new MeshBasicMaterial({
-        color: PARK.pondRing,
+        color: ringColor,
         transparent: true,
         depthWrite: false,
       }),
@@ -64,21 +69,24 @@ export function createAmbient(layout: ParkLayout, garden: Object3D): Ambient {
   const wingGeometry = new PlaneGeometry(0.22, 0.16).rotateX(-Math.PI / 2);
   wingGeometry.translate(0.11, 0, 0);
   const flowers = layout.flowers;
-  const flyers = Array.from({ length: BUTTERFLIES }, (_, k) => {
-    const centre = flowers[
-      Math.floor((flowers.length * (k + 0.5)) / BUTTERFLIES)
-    ] ?? { x: 0, z: 0 };
-    const material = new MeshBasicMaterial({
-      color: PARK.flowers[(k + 1) % PARK.flowers.length] as number,
-      side: DoubleSide,
-    });
-    const body = new Group();
-    const left = new Mesh(wingGeometry, material);
-    const right = new Mesh(wingGeometry, material);
-    right.scale.x = -1;
-    body.add(left, right);
-    return { body, left, right, centre, phase: k * 2.1 };
-  });
+  const flyers = Array.from(
+    { length: butterflies ? BUTTERFLIES : 0 },
+    (_, k) => {
+      const centre = flowers[
+        Math.floor((flowers.length * (k + 0.5)) / BUTTERFLIES)
+      ] ?? { x: 0, z: 0 };
+      const material = new MeshBasicMaterial({
+        color: PARK.flowers[(k + 1) % PARK.flowers.length] as number,
+        side: DoubleSide,
+      });
+      const body = new Group();
+      const left = new Mesh(wingGeometry, material);
+      const right = new Mesh(wingGeometry, material);
+      right.scale.x = -1;
+      body.add(left, right);
+      return { body, left, right, centre, phase: k * 2.1 };
+    },
+  );
 
   group.add(...rings, ...flyers.map((f) => f.body));
   let enabled = false;

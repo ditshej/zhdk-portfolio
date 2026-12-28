@@ -46,3 +46,59 @@ export const PARK = {
   light: 0xffffff,
   flowers: [0xffc2b4, 0xffd59a, 0xb6d8f0, 0xf5a3a3],
 } as const;
+
+/**
+ * Light setting of a park (see "Night light" in docs/element-library.md).
+ * Lambert surfaces take their colour from the park tokens and the light;
+ * only unlit things (flowers, outer ground) are tinted here.
+ */
+export interface Look {
+  /** Ambient light: colour, intensity. */
+  ambient: { color: number; intensity: number };
+  /** Direct light (sun or moon): colour, intensity, direction towards it. */
+  key: { color: number; intensity: number; direction: readonly number[] };
+  /** Multiplies the colour of unlit flowers; 0xffffff leaves them alone. */
+  flowerTint: number;
+  /** Outer ground: solid colour and the colour it fades into. */
+  ground: number;
+  horizon: number;
+}
+
+export const DAY: Look = {
+  ambient: { color: PARK.light, intensity: 1.6 },
+  key: {
+    color: PARK.light,
+    intensity: SUN.intensity,
+    direction: SUN.direction,
+  },
+  flowerTint: 0xffffff,
+  ground: PARK.grassDark,
+  horizon: PARK.horizon,
+};
+
+/** The mirror garden: dark blue sky, cool moonlight, warm lights of its own. */
+export const NIGHT_TOKENS = {
+  sky: 0x0e1738,
+  ground: 0x2c4a63,
+  moon: 0xa9bbff,
+  ambient: 0x4a5aa5,
+  /** Flowers and pond rings sit in the dark: tint, not glow. */
+  flowerTint: 0x6a78b8,
+  pondRing: 0x8fa6d8,
+  /** Lantern, window and firefly glow. */
+  warm: 0xffe3a3,
+  firefly: 0xfff0a0,
+  lanternPost: 0x2e7d82,
+} as const;
+
+export const NIGHT: Look = {
+  ambient: { color: NIGHT_TOKENS.ambient, intensity: 1.15 },
+  key: {
+    color: NIGHT_TOKENS.moon,
+    intensity: 0.85,
+    direction: [5, 9, 4],
+  },
+  flowerTint: NIGHT_TOKENS.flowerTint,
+  ground: NIGHT_TOKENS.ground,
+  horizon: NIGHT_TOKENS.sky,
+};
