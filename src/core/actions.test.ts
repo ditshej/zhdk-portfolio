@@ -111,3 +111,13 @@ describe('glasses action', () => {
     expect(t.poll().move).toEqual({ x: 0, y: 0 });
   });
 });
+
+describe('on-screen interact', () => {
+  it('a button press is a one-shot interact, a release does nothing', () => {
+    const t = new ActionTracker();
+    t.hold('interact', true);
+    expect(t.poll().interact).toBe(true);
+    t.hold('interact', false);
+    expect(t.poll().interact).toBe(false);
+  });
+});

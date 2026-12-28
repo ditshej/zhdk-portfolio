@@ -27,6 +27,7 @@ import {
   START_HEADING,
 } from './config';
 import { createCaptainHat } from './hat';
+import { createLeviathanUi, type LeviathanUi } from './ui';
 import { COLORS, lerpColor, lookAt } from './palette';
 import {
   buildWorld,
@@ -55,6 +56,9 @@ function createLeviathan(): Room {
   let leaving = false;
   let mood = 0;
   let fog: Fog | null = null;
+  let ui: LeviathanUi | null = null;
+  let stopLocale: (() => void) | null = null;
+  let interacts = 0;
 
   const publishCamera = (): void => {
     if (!ctx) return;
@@ -116,6 +120,7 @@ function createLeviathan(): Room {
       leaving = false;
       moving = false;
       fog = null;
+      interacts = 0;
       mood = moodAt(figure);
       root = new Group();
       world = buildWorld();
@@ -128,6 +133,10 @@ function createLeviathan(): Room {
       applyLook();
       place();
       publishCamera();
+      ui = createLeviathanUi(context.text, (a, on) =>
+        context.holdAction(a, on),
+      );
+      stopLocale = context.onLocale(() => ui?.relabel());
     },
 
     update(dt, actions: ActionState) {
@@ -135,6 +144,8 @@ function createLeviathan(): Room {
       time += dt;
       // Only the buttons and keys move the walker here: no tapping on the ground.
       if (actions.target) ctx.clearTarget();
+      // The card spots (next step) react to this; until then it is only counted.
+      if (actions.interact) interacts += 1;
       if (!leaving) {
         figure = stepFigure(figure, actions.move, dt, OBSTACLES);
         moving = actions.move.y !== 0;
@@ -169,6 +180,10 @@ function createLeviathan(): Room {
       : {}),
 
     unmount() {
+      stopLocale?.();
+      stopLocale = null;
+      ui?.dispose();
+      ui = null;
       if (ctx) {
         ctx.setBackground(null);
         ctx.scene.fog = null;
@@ -188,6 +203,7 @@ function createLeviathan(): Room {
         angle: figure.heading,
         boat: isSea(figure),
         hat: ghost?.children.some((c) => c.userData['role'] === 'hat') ?? false,
+        interacts,
         terrain: terrainAt(figure),
         mood,
         ghost: { x: figure.x, z: figure.z },

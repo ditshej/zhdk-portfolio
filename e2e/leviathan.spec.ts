@@ -12,6 +12,7 @@ type State = {
   hut: { door: Pt; radius: number };
   bounds: number;
   houses: { door: Pt; approach: Pt }[];
+  interacts: number;
 };
 
 const hasWebGL = (page: Page) =>
@@ -216,4 +217,127 @@ test('German: the room has its title', async ({ browser }) => {
   await page.getByTestId('menu-button').click();
   await expect(page.getByTestId('menu-exit')).toHaveText('Zurück zum Vorraum');
   await context.close();
+});
+
+/** Presses a button with a real touch and holds it until `release` is called. */
+async function touchDown(page: Page, testId: string) {
+  const box = await page.getByTestId(testId).boundingBox();
+  if (!box) throw new Error('no box');
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 };
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [point],
+  });
+  return () =>
+    cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+test.describe('leviathan phone buttons', () => {
+  const ids = [
+    'lev-forward',
+    'lev-backward',
+    'lev-left',
+    'lev-right',
+    'lev-interact',
+  ];
+
+  test('five buttons are visible on a touch device, none on desktop', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto('/#/leviathan');
+    await expect.poll(() => room(page)).toBe('leviathan');
+    for (const id of ids) {
+      if (isMobile) await expect(page.getByTestId(id)).toBeVisible();
+      else await expect(page.getByTestId(id)).toBeHidden();
+    }
+  });
+
+  test('the buttons are not in the entrance garden', async ({ page }) => {
+    await page.goto('/');
+    await expect.poll(() => room(page)).toBe('entrance');
+    for (const id of ids) await expect(page.getByTestId(id)).toHaveCount(0);
+  });
+
+  test('holding a button moves or turns the figure', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'touch devices only');
+    await page.goto('/#/leviathan');
+    await expect.poll(() => room(page)).toBe('leviathan');
+    test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
+
+    const a = await state(page);
+    let release = await touchDown(page, 'lev-right');
+    await expect
+      .poll(async () => turned(a.angle, (await state(page)).angle))
+      .toBeLessThan(-0.1);
+    await release();
+    const b = await state(page);
+    release = await touchDown(page, 'lev-left');
+    await expect
+      .poll(async () => turned(b.angle, (await state(page)).angle))
+      .toBeGreaterThan(0.1);
+    await release();
+
+    const c = await state(page);
+    release = await touchDown(page, 'lev-forward');
+    await expect
+      .poll(async () => dist((await state(page)).ghost, c.ghost))
+      .toBeGreaterThan(0.3);
+    await release();
+    const d = await state(page);
+    release = await touchDown(page, 'lev-backward');
+    await expect
+      .poll(async () => {
+        const e = await state(page);
+        return (
+          (e.ghost.x - d.ghost.x) * Math.sin(d.angle) +
+          (e.ghost.z - d.ghost.z) * Math.cos(d.angle)
+        );
+      })
+      .toBeLessThan(-0.05);
+    await release();
+  });
+
+  test('the interact button sets the interact action', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'touch devices only');
+    await page.goto('/#/leviathan');
+    await expect.poll(() => room(page)).toBe('leviathan');
+    test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
+    const before = (await state(page)).interacts;
+    // One-shot: a short real tap counts once.
+    const box = await page.getByTestId('lev-interact').boundingBox();
+    if (!box) throw new Error('no box');
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect
+      .poll(async () => (await state(page)).interacts)
+      .toBe(before + 1);
+  });
+
+  test('a tap on the ground does not move the figure', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'touch devices only');
+    await page.goto('/#/leviathan');
+    await expect.poll(() => room(page)).toBe('leviathan');
+    test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
+    const before = await state(page);
+    const size = page.viewportSize();
+    if (!size) throw new Error('no viewport');
+    await page.touchscreen.tap(size.width / 2, size.height * 0.35);
+    // A few frames, then compare (no fixed wait).
+    await page.evaluate(async () => {
+      for (let i = 0; i < 20; i++)
+        await new Promise((r) => requestAnimationFrame(r));
+    });
+    const after = await state(page);
+    expect(dist(after.ghost, before.ghost)).toBeLessThan(0.001);
+  });
 });
