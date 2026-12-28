@@ -31,6 +31,11 @@ const teleport = (page: Page, p: Pt) =>
     [p.x, p.z],
   );
 /** Holds a key while the page runs a number of frames (no fixed wait). */
+/** Signed angle difference from `from` to `to`, in (-pi, pi]. */
+function turned(from: number, to: number): number {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
+}
+
 async function hold(page: Page, key: string, frames: number) {
   await page.keyboard.down(key);
   await page.evaluate(async (k) => {
@@ -69,12 +74,13 @@ test.describe('leviathan room', () => {
 
   test('W moves forward, S backward, A/D only turn', async ({ page }) => {
     const a = await state(page);
-    await hold(page, 'KeyD', 15);
+    // Few frames: a slow browser steps up to 0.1 s per frame, and the angle wraps at pi.
+    await hold(page, 'KeyD', 4);
     const b = await state(page);
-    expect(b.angle).toBeLessThan(a.angle);
+    expect(turned(a.angle, b.angle)).toBeLessThan(0);
     expect(dist(b.ghost, a.ghost)).toBeLessThan(0.001);
-    await hold(page, 'KeyA', 30);
-    expect((await state(page)).angle).toBeGreaterThan(b.angle);
+    await hold(page, 'KeyA', 4);
+    expect(turned(b.angle, (await state(page)).angle)).toBeGreaterThan(0);
 
     const c = await state(page);
     await hold(page, 'ArrowUp', 20);
