@@ -10,6 +10,7 @@ type State = {
   spots: Record<string, Circle>;
   torches: { present: boolean }[];
   houses: { door: Pt; approach: Pt; targetRoom: string | null }[];
+  routes: Pt[][];
   camera: { focus: Pt };
 };
 
@@ -70,7 +71,12 @@ test('the projects list leads the ghost to house 3 and into the room', async ({
   page,
 }) => {
   await page.goto('/#/entrance');
-  // Real time: with big fast-forward steps the ghost stops just short of this door.
+  // Start a few steps from the door (test hook) so the walk is short under load, and walk in
+  // real time: with big fast-forward steps the ghost can stop just short of the door.
+  const route = (await state(page)).routes[2];
+  const near = route?.at(-5);
+  if (!near) throw new Error('no route');
+  await teleport(page, near);
   await page.getByTestId('projects-button').click();
   await expect(page.locator('[data-pick="house:2"]')).toHaveText('Reset');
   await page.locator('[data-pick="house:2"]').click();
