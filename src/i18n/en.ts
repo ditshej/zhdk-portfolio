@@ -20,6 +20,7 @@ export const en = {
   'room.garden-2.title': 'Garden living room 2 · Conservatory',
   'room.garden-3.title': 'Garden living room 3 · Island',
   'room.garden-4.title': 'Garden living room 4 · View-through',
+  'room.mirror-garden.title': 'Mirror garden · Night',
   'room.garden-5.title': 'Garden living room 5 · Garden walls',
   'room.entrance.title': 'Entrance garden',
   'house.project1.title': 'Project 1',

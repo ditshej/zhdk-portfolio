@@ -22,6 +22,7 @@ export const de: Messages = {
   'room.garden-2.title': 'Wohnzimmer im Garten 2 · Wintergarten',
   'room.garden-3.title': 'Wohnzimmer im Garten 3 · Insel',
   'room.garden-4.title': 'Wohnzimmer im Garten 4 · Durchblick',
+  'room.mirror-garden.title': 'Spiegel-Garten · Nacht',
   'room.garden-5.title': 'Wohnzimmer im Garten 5 · Gartenmauern',
   'room.entrance.title': 'Vorraum',
   'house.project1.title': 'Projekt 1',

@@ -17,6 +17,7 @@ import { moveToWorld } from '../../core/iso';
 import { seatPoint, STANDING, stepSit, type SitState } from '../../core/sit';
 import type { Room, RoomContext, RoomModule } from '../../core/room';
 import { FLOWER_SEED, HOUSES, PARK } from './config';
+import { PARK as COLORS } from './palette';
 import { createAmbient, prefersReducedMotion, type Ambient } from './ambient';
 import { createGhost } from './ghost';
 import {
@@ -37,6 +38,21 @@ import {
   SHADOW_Y,
 } from './scene';
 import { buildSignposts, type Signposts } from './signpost';
+import {
+  buildDock,
+  DOCK,
+  DOCK_END,
+  DOCK_ENTRY,
+  dockMove,
+  JUMP_SIGN_AT,
+  onDock,
+  WATER_POINT,
+} from '../_mirror/dock';
+import { createDockPlay, type DockPlay } from '../_mirror/play';
+import { makeSign } from '../_mirror/sign';
+
+/** DIT-1068 prototype: the jetty with the "Jump" sign exists only in dev and the e2e build. */
+const DOCK_ON = import.meta.env.DEV || import.meta.env.MODE === 'e2e';
 
 const SPEED = 4; // world units per second
 const REACHED = 0.05;
@@ -78,6 +94,8 @@ function createEntrance(): Room {
   let lastBench: (typeof PARK.benches)[number] | null = null;
   const onMotionChange = () => ambient?.setEnabled(!prefersReducedMotion());
   let ghostY = 0;
+  let play: DockPlay | null = null;
+  let dockLift = 0;
   let shadowsOn = false;
   const opacity = layout.houses.map(() => 1);
   const treeOpacity = layout.trees.map(() => 1);
@@ -108,6 +126,26 @@ function createEntrance(): Room {
         context.text(HOUSES[house]?.titleKey ?? 'room.entrance.title');
       signposts = buildSignposts(layout.signposts, title);
       garden.add(signposts.group);
+      if (DOCK_ON) {
+        garden.add(buildDock());
+        const sign = makeSign({
+          lines: ['Jump'],
+          w: 1.1,
+          h: 0.45,
+          height: 1.4,
+          pick: 'jump',
+        });
+        sign.position.set(JUMP_SIGN_AT.x, 0, JUMP_SIGN_AT.z);
+        garden.add(sign);
+        play = createDockPlay({
+          parent: garden,
+          destination: 'mirror-garden',
+          veil: '#0e1738',
+          ringColor: COLORS.pondRing,
+        });
+        dockLift = 0;
+        if (play.arrived) pos = WATER_POINT;
+      }
       applyShadowFlags(garden);
       setSunShadows(garden, shadowsOn);
       stopLocale = context.onLocale(() => signposts?.setLabels(title));
@@ -123,6 +161,7 @@ function createEntrance(): Room {
       ghost.position.set(pos.x, 0, pos.z);
       ghost.rotation.y = heading;
       context.setCameraBounds(layout.plan.radius + PARK_EDGE_MARGIN);
+      ghost.position.set(pos.x, 0, pos.z);
       context.setCameraFocus(pos, true);
     },
 
@@ -139,10 +178,37 @@ function createEntrance(): Room {
       let want: Point | null = null;
       target = actions.target;
       const tapped = /^house:(\d+)$/.exec(actions.pick ?? '');
+      const pose = play?.update(dt, pos) ?? null;
+      if (pose) {
+        // The jump or the arrival runs: the ghost follows it, input waits.
+        pos = { x: pose.x, z: pose.z };
+        heading = pose.heading;
+        ctx.clearTarget();
+        target = null;
+        route = null;
+        routeHouse = null;
+        ghost.position.set(pos.x, pose.y, pos.z);
+        ghost.rotation.y = heading;
+        ghost.scale.y = 1;
+        shadow.position.set(pos.x, SHADOW_Y + 0.1, pos.z);
+        shadow.scale.setScalar(Math.max(pose.shadow, 0.001));
+        marker.visible = false;
+        ambient?.update(time);
+        ctx.setCameraFocus(pos);
+        return;
+      }
+      shadow.scale.setScalar(1);
       if (dir.x !== 0 || dir.z !== 0 || actions.cancel) {
         // Keyboard input cancels a route.
         route = null;
         routeHouse = null;
+      } else if (actions.pick === 'jump' && play) {
+        // A tap on the "Jump" sign: walk to the end of the jetty.
+        ctx.clearTarget();
+        target = null;
+        route = onDock(pos) ? [DOCK_END] : [DOCK_ENTRY, DOCK_END];
+        routeHouse = null;
+        progress = { index: 0 };
       } else if (tapped) {
         // A tap on a house or its sign: follow the paths to its door.
         const index = Number(tapped[1]);
@@ -186,7 +252,9 @@ function createEntrance(): Room {
         }
       }
       if (want) {
-        const next = moveWalker(layout, pos, want);
+        const next = DOCK_ON
+          ? dockMove(layout, pos, want)
+          : moveWalker(layout, pos, want);
         const moved = Math.hypot(next.x - pos.x, next.z - pos.z);
         if (moved > 1e-4) {
           const goal = Math.atan2(next.x - pos.x, next.z - pos.z);
@@ -223,8 +291,11 @@ function createEntrance(): Room {
       if (bench && sit.seated) lastBench = bench;
 
       // On a hill the ghost and its shadow follow the dome surface.
+      dockLift +=
+        ((onDock(pos) ? DOCK.deck : 0) - dockLift) * Math.min(1, 12 * dt);
       ghostY =
         groundHeightAround(layout, pos, WALKER_RADIUS) +
+        dockLift +
         HOVER +
         BOB * Math.sin(time * 4);
       let shownX = pos.x;
@@ -248,7 +319,7 @@ function createEntrance(): Room {
       ghost.position.set(shownX, ghostY, shownZ);
       shadow.position.set(
         shownX,
-        SHADOW_Y + groundHeightAround(layout, pos, SHADOW_RADIUS),
+        SHADOW_Y + groundHeightAround(layout, pos, SHADOW_RADIUS) + dockLift,
         shownZ,
       );
       ghost.rotation.y = shownHeading;
@@ -296,7 +367,7 @@ function createEntrance(): Room {
     ...(import.meta.env.DEV || import.meta.env.MODE === 'e2e'
       ? {
           teleport(point) {
-            if (!canStand(layout, point))
+            if (!canStand(layout, point) && !onDock(point))
               throw new Error('teleport: cannot stand there');
             pos = point;
             target = null;
@@ -311,6 +382,8 @@ function createEntrance(): Room {
         o.removeFromParent();
         disposeTree(o);
       }
+      play?.dispose();
+      play = null;
       ctx?.setNotice(null);
       motionQuery?.removeEventListener('change', onMotionChange);
       motionQuery = null;
