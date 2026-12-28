@@ -88,8 +88,8 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   await expect(page.getByTestId('door-hint')).toBeHidden();
 
   // The test hook takes the ghost to the path before the door; the last steps use the keyboard.
-  const route = start.routes[3];
-  const house = start.houses[3];
+  const route = start.routes[2];
+  const house = start.houses[2];
   const before = route?.[route.length - 2];
   if (!route || !house || !before) throw new Error('no route');
   await page.evaluate(
