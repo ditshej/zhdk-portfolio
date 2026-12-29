@@ -290,3 +290,119 @@ test.describe('German', () => {
     await page.keyboard.press('Escape');
   });
 });
+
+test.describe('language switch with something open', () => {
+  test('an open card changes to German', async ({ page, isMobile }) => {
+    await open(page);
+    const sofa = (await state(page)).infoPoints.find((i) => i.id === 'sofa');
+    if (!sofa) throw new Error('no sofa');
+    await teleport(page, { x: -2.4, z: 2.4 });
+    await cameraSettled(page);
+    await tapInfo(page, isMobile, sofa);
+    await expect(page.getByTestId('card-title')).toHaveText('About me', {
+      timeout: 20_000,
+    });
+    await switchLocale(page, 'de');
+    await expect(page.getByTestId('card-title')).toHaveText('Über mich');
+    expect((await state(page)).card?.title).toBe('Über mich');
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await state(page)).card).toBeNull();
+  });
+
+  test('an open text box changes to German', async ({ page, isMobile }) => {
+    await open(page);
+    const welcome = (await state(page)).infoPoints.find(
+      (i) => i.id === 'welcome',
+    );
+    if (!welcome) throw new Error('no welcome sign');
+    await tapInfo(page, isMobile, welcome);
+    await expect(page.getByTestId('textbox')).toHaveText(
+      'This is the other side. Here the garden explains itself.',
+      { timeout: 20_000 },
+    );
+    await switchLocale(page, 'de');
+    await expect(page.getByTestId('textbox')).toHaveText(
+      'Das ist die andere Seite. Hier erklärt sich der Garten selbst.',
+    );
+    await page.keyboard.press('KeyC');
+    await expect(page.getByTestId('textbox')).toBeHidden();
+  });
+});
+
+test.describe('leaving with something open', () => {
+  for (const what of ['card', 'text box'] as const) {
+    test(`a ${what} left open is cleaned up on leaving; coming back everything works`, async ({
+      page,
+      isMobile,
+    }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await open(page);
+      const id = what === 'card' ? 'sofa' : 'welcome';
+      const info = (await state(page)).infoPoints.find((i) => i.id === id);
+      if (!info) throw new Error(`no ${id}`);
+      if (what === 'card') {
+        await teleport(page, { x: -2.4, z: 2.4 });
+        await cameraSettled(page);
+      }
+      await tapInfo(page, isMobile, info);
+      await expect
+        .poll(
+          async () => {
+            const s = await state(page);
+            return what === 'card' ? s.card?.id : s.dialog?.key;
+          },
+          { timeout: 20_000 },
+        )
+        .toBeTruthy();
+
+      // Leave through the menu entry out of the room.
+      // An open card covers the menu button, so click the entry in the DOM directly.
+      await page.getByTestId('menu-exit').dispatchEvent('click');
+      await expect.poll(() => state(page).then((s) => s.room)).toBe('entrance');
+      await expect(page.getByTestId('card')).toBeHidden();
+      await expect(page.getByTestId('textbox')).toBeHidden();
+
+      // A language switch in the other room opens nothing and throws nothing.
+      await switchLocale(page, 'de');
+      await expect(page.getByTestId('card')).toBeHidden();
+      await expect(page.getByTestId('textbox')).toBeHidden();
+
+      // Back in the mirror garden: nothing open, the ghost moves again.
+      await page.evaluate(() => {
+        location.hash = '#/mirror-garden';
+      });
+      await expect
+        .poll(() => state(page).then((s) => s.room))
+        .toBe('mirror-garden');
+      let s = await state(page);
+      expect(s.card).toBeNull();
+      expect(s.dialog).toBeNull();
+      await expect(page.getByTestId('card')).toBeHidden();
+      await expect(page.getByTestId('textbox')).toBeHidden();
+      await teleport(page, { x: -5, z: 1.3 });
+      const before = (await state(page)).ghost;
+      await page.keyboard.down('ArrowDown');
+      await expect
+        .poll(async () => dist((await state(page)).ghost, before), {
+          timeout: 20_000,
+        })
+        .toBeGreaterThan(0.3);
+      await page.keyboard.up('ArrowDown');
+
+      // And a language switch here opens nothing.
+      await switchLocale(page, 'en');
+      s = await state(page);
+      expect(s.card).toBeNull();
+      expect(s.dialog).toBeNull();
+      await expect(page.getByTestId('card')).toBeHidden();
+      await expect(page.getByTestId('textbox')).toBeHidden();
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+async function switchLocale(page: Page, locale: 'en' | 'de') {
+  // An open card covers the menu button, so click the language button in the DOM directly.
+  await page.locator(`[data-locale="${locale}"]`).dispatchEvent('click');
+}
