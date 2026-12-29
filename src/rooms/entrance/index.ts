@@ -244,6 +244,11 @@ function createEntrance(): Room {
       ctx.setCameraFocus(pos);
     },
 
+    doorPoint(roomId) {
+      const house = layout.houses.find((h) => h.targetRoom === roomId);
+      return house ? { x: house.door.x, z: house.door.z } : null;
+    },
+
     // Test hook; dead code in production builds (checked by hooks-build.test.ts).
     ...(import.meta.env.DEV || import.meta.env.MODE === 'e2e'
       ? {

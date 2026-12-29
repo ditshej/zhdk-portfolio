@@ -13,12 +13,17 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { ActionTracker, type Point } from '../core/actions';
+import { ActionTracker, type ActionState, type Point } from '../core/actions';
 import type { I18n, TranslationKey } from '../i18n';
 import type { RoomRegistry } from '../core/registry';
 import type { CameraPose, Room, RoomModule } from '../core/room';
 import { CAMERA_OFFSET } from '../core/occlusion';
 import { CameraRig, parkOverhang, viewSize, type View } from '../core/camera';
+import {
+  transitionFrame,
+  transitionSeconds,
+  type TransitionKind,
+} from '../core/transition';
 import { Textbox } from './textbox';
 import { Card } from './card';
 import { TILE_PX, VIEW_COLS, VIEW_ROWS, pixelScale } from '../core/tilegrid';
@@ -61,6 +66,18 @@ export class Game {
   timeScale = 1;
   private frame = 0;
   private shadowsOn = false;
+  /** Door zoom in progress: its kind, the seconds so far and the room switch still to do. */
+  private door: {
+    kind: TransitionKind;
+    elapsed: number;
+    swap: (() => void) | null;
+    /** Screen point (px) the zoom centres on; null = middle of the picture. */
+    origin: { x: number; y: number } | null;
+    /** Room whose door the zoom centres on. */
+    doorRoom: string;
+  } | null = null;
+  /** Set by the entry: runs after a door zoom ended. */
+  onTransitionEnd: () => void = () => {};
 
   constructor(
     private readonly registry: RoomRegistry,
@@ -99,6 +116,90 @@ export class Game {
 
   get currentRoom(): RoomModule | null {
     return this.roomModule;
+  }
+
+  /** The door zoom that is running (`in`, `out`), or null. */
+  get transition(): TransitionKind | null {
+    return this.door?.kind ?? null;
+  }
+
+  /**
+   * Plays the door zoom and calls `swap` (the actual room switch) once the picture is dark.
+   * `doorRoom` is the project room whose door the camera flies to or comes out of.
+   */
+  beginTransition(
+    kind: TransitionKind,
+    doorRoom: string,
+    swap: () => void,
+  ): void {
+    if (this.door) return;
+    this.actions.releaseAll();
+    this.actions.setTarget(null);
+    const point =
+      kind === 'in' ? (this.room?.doorPoint?.(doorRoom) ?? null) : null;
+    this.door = {
+      kind,
+      elapsed: 0,
+      swap,
+      origin: point ? this.project(point.x, point.z, 1.2) : null,
+      doorRoom,
+    };
+    this.applyDoorFrame();
+  }
+
+  private stepDoor(dt: number): void {
+    const door = this.door;
+    if (!door) return;
+    door.elapsed += dt;
+    if (door.elapsed >= transitionSeconds(reducedMotion())) {
+      // A long frame may jump past the dark moment: the switch must still happen.
+      if (door.swap) {
+        const swap = door.swap;
+        door.swap = null;
+        swap();
+      }
+      this.door = null;
+      this.canvas?.style.removeProperty('transform');
+      this.canvas?.style.removeProperty('transform-origin');
+      this.veil.style.opacity = '0';
+      // Nothing pressed during the zoom may carry on in the new room.
+      this.actions.releaseAll();
+      this.actions.setTarget(null);
+      this.onTransitionEnd();
+      return;
+    }
+    this.applyDoorFrame();
+  }
+
+  private applyDoorFrame(): void {
+    const door = this.door;
+    if (!door) return;
+    const reduced = reducedMotion();
+    const frame = transitionFrame(door.kind, door.elapsed, reduced);
+    if (frame.switched && door.swap) {
+      const swap = door.swap;
+      door.swap = null;
+      swap();
+      // Coming out of the door: centre on the door of the garden that has just been mounted.
+      if (door.kind === 'out') {
+        const point = this.room?.doorPoint?.(door.doorRoom);
+        door.origin = point ? this.project(point.x, point.z, 1.2) : null;
+      }
+    }
+    if (this.door !== door) return;
+    this.veil.style.opacity = String(frame.dark);
+    const style = this.canvas?.style;
+    if (!style) return;
+    if (frame.zoom === 1) {
+      style.removeProperty('transform');
+      return;
+    }
+    const o = door.origin ?? {
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 2,
+    };
+    style.transformOrigin = `${o.x}px ${o.y}px`;
+    style.transform = `scale(${frame.zoom})`;
   }
 
   /** Mounts the room with this id; unknown ids lead to the start room. Returns the active room. */
@@ -203,6 +304,8 @@ export class Game {
       room: this.roomModule?.id ?? null,
       shadows: this.shadowsOn,
       ...this.room?.debugState?.(),
+      transition: this.transition,
+      transitionSeconds: transitionSeconds(reducedMotion()),
       camera: {
         focus,
         goal: this.rig.goal(),
@@ -219,13 +322,19 @@ export class Game {
   start(): void {
     this.last = performance.now();
     const loop = (now: number) => {
-      const dt = Math.min((now - this.last) / 1000, 0.1);
+      const real = (now - this.last) / 1000;
+      const dt = Math.min(real, 0.1);
       this.last = now;
+      // The door zoom runs on the wall clock, so slow frames do not stretch it.
+      this.stepDoor(Math.min(real, 0.25) * this.timeScale);
       // Test time factor: simulate several sub-steps (each at most 0.1 s) per rendered frame.
       const steps = Math.max(1, Math.ceil(this.timeScale * dt * 10));
       const stepDt = (dt * this.timeScale) / steps;
       for (let i = 0; i < steps; i++) {
-        this.room?.update(stepDt, this.actions.poll());
+        const input = this.actions.poll();
+        // During the door zoom the figure stands still.
+        this.room?.update(stepDt, this.door ? IDLE : input);
+        if (this.door) this.actions.releaseAll();
         this.rig.step(stepDt);
       }
       this.placeCamera();
@@ -356,7 +465,7 @@ export class Game {
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (!this.canvas) return;
+    if (!this.canvas || this.door) return;
     this.placeCamera();
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new Vector2(
@@ -383,6 +492,21 @@ export class Game {
     if (hit) this.actions.setTarget({ x: hit.x, z: hit.z }, pick);
     else if (pick) this.actions.setTarget({ x: 0, z: 0 }, pick);
   };
+}
+
+const IDLE: ActionState = {
+  move: { x: 0, y: 0 },
+  interact: false,
+  cancel: false,
+  glasses: false,
+  target: null,
+  pick: null,
+};
+
+function reducedMotion(): boolean {
+  return (
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  );
 }
 
 function createRenderer(): WebGLRenderer | null {
