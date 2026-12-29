@@ -387,3 +387,119 @@ Also: CI job `quality` green; `CLAUDE.md` describes the new room briefly (struct
 ## Tasks
 
 One task for Gimli, one pull request (room module, core logic, door of house 3, i18n, tests, `CLAUDE.md`). Over about 300 lines also a review by Elrond.
+
+---
+
+# Feature plan: campfire with shaman, book modal and reading website
+
+Status: **accepted** (owner, 2026-12-29, DIT-1105, plan revision 7).
+
+## Goal
+
+In the room `leviathan`, right at the entry and in front of the player on the left, there is a campfire with a waving shaman. Talking to him opens a large modal that explains the game on several pages. The book modal is general and usable in every room; it takes the style of the room. The owner writes the content as Markdown in a folder in the repository. The same folder is the source of a plain text/image website. The player can switch between game and website at any time.
+
+## Decided
+
+- **Way back website → game:** always to the **place of the page being read**, not the last position. Every page names its place in the game (room + place, e.g. `leviathan` / `shaman`). Every room with books can go to a place by URL (figure stands there, looks at the place). No position is stored in the browser.
+- **Folder:** `content/` in the repository, separate from the project docs in `docs/`. One subfolder per book (e.g. `content/shaman/`), one Markdown file per page (order by a number in the file name, e.g. `01-welcome.en.md`), images in the book's `images/` subfolder. The place in the game is in the file's frontmatter.
+- **Markdown format:** normal Markdown plus **layout blocks**. A block starts with `::: <name>` and ends with `:::`.
+  - `::: columns` … `|||` … `:::`: two (or more) columns side by side, separated by `|||`; stacked on narrow screens (phone).
+  - `::: gallery` … `:::`: several images as a grid.
+  - `::: wide` … `:::`: image over the full width of the page.
+  - `::: note` … `:::`: highlighted box (tip, hint).
+  - Outside blocks: normal Markdown (headings, paragraphs, lists, bold/italic, links, full-width images).
+  - Unknown block name: content is shown normally, the build prints a warning.
+  - Example:
+
+    ```
+    content/shaman/01-welcome.en.md
+    ---
+    room: leviathan
+    place: shaman
+    title: Welcome
+    ---
+    # Welcome, traveller
+
+    ::: columns
+    ![Campfire](images/fire.png)
+    |||
+    Sit down by the fire. I will tell you how this world works.
+    :::
+
+    ::: note
+    Press **E** to talk to people.
+    :::
+    ```
+
+- **Languages:** English and German, **both required**. Two files per page: `01-welcome.en.md` and `01-welcome.de.md`. If one is missing, the build stops with a clear message (book, page, missing language). The book shows the language chosen in the game (`zhdk-portfolio.locale`). `room` and `place` must be equal in both languages (checked by the build); `title` is per language. Images in `images/` are shared.
+- **URL scheme:** static pages under `/read/`.
+  - Website: `/read/` (table of contents of all books), `/read/<book>/` (first page), `/read/<book>/<page>/` (page; `<page>` = file name without number and language, e.g. `01-welcome.en.md` → `welcome`).
+  - Place in the game: `/#/<room>/<place>`, e.g. `/#/leviathan/shaman`. The router passes the second part as the place; the room puts the figure there. Without a place as before (`/#/leviathan`).
+  - URLs do not depend on the locale. Every page contains both languages; a small script shows the stored choice (`zhdk-portfolio.locale`), English without a choice. The website has the same language switcher as the game.
+  - Pages are generated as HTML at build time (fast, no WebGL, readable by search engines). Every page has: title, content, back/next, table of contents, button "To the game" → `/#/<room>/<place>` from the frontmatter.
+- **Game → website:** a button in the modal ("Read as website") opens the current page at `/read/<book>/<page>/` in the same tab.
+- **Campfire and shaman:** next to `START` (`src/rooms/leviathan/config.ts`), front left as seen from the start, in view. Both are obstacles for figure and camera. The shaman waves in a loop (simple animation, look prototype 4). Near + E/Enter/Space (or the touch button "interact") opens the modal, like the spots.
+- **Book modal (`src/app/book.ts`):** DOM, only a small margin free around it. Pages back/next with arrow keys/A/D, buttons and swipe; page indicator "2 / 5"; C/Escape and X close it. The figure stands still while it is open. Rooms open it through `RoomContext` (`ctx.openBook(id)`).
+- **Style per room:** CSS variables (colours, font, border) and `data-theme` on the modal; the room passes its theme. `leviathan` gets its own theme.
+- **One parser for both:** Markdown + blocks are converted to HTML once at build time (pure function in `src/core/`, unit-tested). Modal and website use the same HTML and the same block styles.
+- **Content of the shaman book:** **placeholders only** for now. 3 pages (`01-welcome`, `02-controls`, `03-world`) in English and German with placeholder text; together they use all four blocks and 2–3 placeholder images (made by us, no third-party images). The owner replaces the text later.
+
+## Non-goals
+
+- Content for other rooms (the modal is ready, content comes later).
+- A CMS or editing in the browser.
+- Deploy to the server.
+- Storing the last position of the figure.
+- Block types beyond the four above.
+
+## Risks
+
+- Markdown → game and website: one parser for both, so both look the same.
+- Places by URL: every room with books needs a small extension (start at a named place).
+- Two required languages: the build reports a missing file, but not outdated content.
+- Own block syntax: errors (e.g. a missing `:::`) must be reported clearly at build time.
+
+## Acceptance criteria (checked automatically)
+
+Content and build
+
+1. `content/shaman/` has 3 pages, each `.en.md` and `.de.md`, with frontmatter `room: leviathan`, `place: shaman`, `title`; images in `content/shaman/images/`.
+2. A pure parser in `src/core/` converts Markdown + blocks (`columns` with `|||`, `gallery`, `wide`, `note`) to HTML. Unit tests cover all blocks, normal Markdown, unknown blocks (content normal, warning) and a missing `:::` (error with file and line). Coverage of `src/core` stays ≥ 80 %.
+3. `npm run build` stops with a clear message if a language is missing (book, page, language), if `room`/`place` differ between the languages, or if a `:::` is missing. Unit tests check these cases.
+4. Raw HTML in the Markdown is not executed (escaped or removed); test for it.
+
+Website `/read/`
+
+5. The build generates `dist/read/index.html` (table of contents), `dist/read/shaman/index.html` (first page) and `dist/read/shaman/<page>/index.html` for every page; they load without WebGL.
+6. Every page shows title, content, back/next, a link to the table of contents and the button "To the game" → `/#/leviathan/shaman`.
+7. The language follows `zhdk-portfolio.locale` (English without a choice); the switcher changes the language without a URL change and stores the choice. Columns are stacked on the phone viewport.
+8. Playwright: open a page, turn pages, switch language, "To the game" leads to `leviathan` with the figure at the shaman (`state()`).
+
+Book modal (general)
+
+9. `RoomContext.openBook(id)` opens the book `id` in any room; margin around it at most about 24 px (desktop) or 8 px (phone).
+10. Turning pages with arrow left/right and A/D, with buttons and with swipe; indicator "n / N"; back/next is disabled on the first/last page.
+11. C/Escape, X and a tap next to the modal close it. The figure stands still while it is open; held keys are released when it opens.
+12. Style per room via `data-theme` and CSS variables; `leviathan` has its own theme, other rooms a default theme. Block styles are the same as on the website.
+13. Switching the language with an open book shows the same page in the new language. A room switch closes the book.
+14. Button "Read as website" opens `/read/<book>/<page>/` of the current page in the same tab.
+15. Test hook: `state()` reports `book: { id, page, pages } | null`.
+
+Leviathan: campfire, shaman, place
+
+16. Campfire and shaman stand front left as seen from `START`, in view at the entry. Both block figure and camera. The fire flickers, the shaman waves in a loop (look prototype 4; `prefers-reduced-motion`: still).
+17. Near the shaman, E/Enter/Space or the touch button "interact" opens the book `shaman` on page 1. Far away nothing happens.
+18. Router: `/#/<room>/<place>` passes the place to the room; `/#/leviathan/shaman` puts the figure in front of the shaman, looking at him. Without a place and with an unknown place as before (`START`). Unit tests for the router.
+19. Existing e2e tests (door zoom, spots, way back) stay green.
+
+General
+
+20. CI job `quality` green; Playwright locally green in all projects (Firefox without WebGL: canvas tests skipped). `CLAUDE.md` and `docs/element-library.md` describe `content/`, the format, `/read/`, `openBook` and the themes.
+
+## Tasks (Gimli, one pull request each, in order)
+
+1. **Content, parser and website `/read/`** (AC 1–7, part of 8 without the figure check): `content/`, parser + checks in `src/core/`, build step (Vite plugin) for book data and static pages, placeholder content, language switcher of the website.
+2. **Book modal** (AC 9–15), blocked by 1: `src/app/book.ts`, `RoomContext.openBook`, themes, "Read as website". Tested with a placeholder room (`_shared/`).
+3. **Leviathan: campfire, shaman, place by URL** (AC 16–19, rest of 8), blocked by 2.
+
+Each task is probably larger than 300 lines: review by Legolas and Elrond.
