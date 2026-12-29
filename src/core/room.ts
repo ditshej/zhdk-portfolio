@@ -12,6 +12,13 @@ export interface CameraPose {
   target: readonly [number, number, number];
   span: number;
   fov?: number;
+  /**
+   * `position` and `target` are offsets from the camera focus (`setCameraFocus`), so the
+   * camera follows the room's own focus instead of standing still.
+   */
+  follow?: boolean;
+  /** Up direction of the camera (needed when it looks straight down). */
+  up?: readonly [number, number, number];
 }
 
 /** The large card of a coloured spot: all texts are already translated. */
@@ -44,6 +51,8 @@ export interface RoomContext {
   setBackground(color: number | null): void;
   /** Covers the picture with a dark veil: 0 = clear, 1 = black. The core clears it when a room is left. */
   setFade(level: number): void;
+  /** Visible world size (width, height) of a camera with an own pose, for rooms that clamp their own focus. */
+  cameraView(): { width: number; height: number };
   /** Translates a key into the active language. */
   text(key: TranslationKey): string;
   /** Calls `listener` after each language change; returns the function that stops it. */
