@@ -82,7 +82,8 @@ for (const garden of ['entrance', 'mirror-garden'] as const) {
       page,
       isMobile,
     }) => {
-      await teleport(page, at({ x: 3.2, z: -2.5 }));
+      // On the mirror side the living room stands near there: start on the grass west of it.
+      await teleport(page, mirrored ? { x: -9, z: 1 } : { x: 3.2, z: -2.5 });
       await cameraSettled(page);
       await tapAt(page, isMobile, at(MID));
       await expect
@@ -92,6 +93,24 @@ for (const garden of ['entrance', 'mirror-garden'] as const) {
         .toBeLessThan(0.3);
       expect((await state(page)).onJetty).toBe(true);
       expect(await room(page)).toBe(garden);
+    });
+
+    test('a tap on the jetty from inside the living room finds the way out', async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!mirrored, 'the living room is only in the mirror garden');
+      await fast(page, 20);
+      // Between shelf and table, the spot that used to end in a corner.
+      await teleport(page, { x: -2.5, z: 3.2 });
+      await cameraSettled(page);
+      await tapAt(page, isMobile, at(MID));
+      await expect
+        .poll(async () => dist((await state(page)).ghost, at(MID)), {
+          timeout: 15_000,
+        })
+        .toBeLessThan(0.3);
+      expect((await state(page)).onJetty).toBe(true);
     });
 
     test('a tap on the land walks off the jetty', async ({

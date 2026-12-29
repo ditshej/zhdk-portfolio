@@ -5,6 +5,7 @@ import { followRoute, type RouteProgress } from '../../core/follow';
 import { doorNear, type ParkLayout } from '../../core/garden';
 import { moveToWorld } from '../../core/iso';
 import { jettyWalkPath, moveWithJetty } from '../../core/jetty';
+import { stepHeading } from '../../core/heading';
 import { hidingHouses, hidingTrees } from '../../core/occlusion';
 import type { RoomContext } from '../../core/room';
 import { setHouseOpacity, setTreeOpacity } from './scene';
@@ -114,17 +115,7 @@ export function createWalker(
       if (want) {
         const next = moveWithJetty(layout, w.pos, want, mirrored);
         const moved = Math.hypot(next.x - w.pos.x, next.z - w.pos.z);
-        if (moved > 1e-4) {
-          const goal = Math.atan2(next.x - w.pos.x, next.z - w.pos.z);
-          const diff = Math.atan2(
-            Math.sin(goal - w.heading),
-            Math.cos(goal - w.heading),
-          );
-          w.heading += diff * Math.min(1, TURN * dt);
-        } else if (dir.x !== 0 || dir.z !== 0) {
-          // A key pressed against something still turns the ghost to face it.
-          w.heading = Math.atan2(want.x - w.pos.x, want.z - w.pos.z);
-        }
+        w.heading = stepHeading(w.heading, dir, w.pos, next, step, TURN * dt);
         // Blocked by a wall or a tree: give up on the target instead of pushing on.
         if ((w.target || w.route) && moved < step * 0.1) {
           ctx.clearTarget();

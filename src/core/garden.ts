@@ -524,8 +524,13 @@ export function walkPath(layout: ParkLayout, from: Point, to: Point): Point[] {
     canStand(layout, p, WALKER_RADIUS + PATH_CLEARANCE);
   const plain = (p: Point) => canStand(layout, p);
   const opts = { radius: layout.plan.radius };
-  let path = findPath(roomy, from, to, opts);
-  // Starting inside the clearance zone of a tree: search with the plain walker instead.
+  // Starting inside the clearance zone of an obstacle (e.g. in the living room):
+  // allow the plain walker only near the start, so the path leaves the zone and
+  // keeps its clearance after that. A plain path elsewhere could graze an obstacle
+  // that the walker, cutting a corner at a waypoint, then gets stuck on.
+  const leaving = (p: Point) =>
+    roomy(p) || (plain(p) && dist(p, from) <= 2 * PATH_CLEARANCE + 0.4);
+  let path = findPath(roomy(from) ? roomy : leaving, from, to, opts);
   if (path.length === 0 && dist(from, to) > 0.1)
     path = findPath(plain, from, to, opts);
   const last = path[path.length - 1] ?? from;

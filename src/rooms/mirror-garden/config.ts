@@ -41,7 +41,7 @@ export const FURNITURE: readonly Furniture[] = [
     id: 'shelf',
     kind: 'furniture',
     x: -3.45,
-    z: 3.3,
+    z: 3.6,
     hx: 0.3,
     hz: 0.85,
     front: { x: 1, z: 0 },
