@@ -111,6 +111,12 @@ Lanterns (petrol post, warm bulb, soft pool of light on the ground) stand along 
 
 A wooden jetty (trunk wood `#dcb48c`, `buildJetty` in `src/rooms/entrance/jetty.ts`) leads from the east shore onto the pond: a flat deck 1.4 wide with four piles. The mirror garden has it mirrored (it runs along z). At its water end stands the **"Jump" sign**: a trunk-wood post with a small light board (`#fff8ec`, brown lettering; lit and warm at night) that turns towards the camera. The word is the text key `jetty.jump` (EN "Jump", DE "Spring"). A tap on the sign carries the pick id `jump-sign`. The jump is an arc into the pond with two water rings (pond ring colour), a few droplets and a dark veil (`#0e0820`, `RoomContext.setFade`); the ghost climbs out of the water at the end of the other jetty while the veil clears.
 
+### Glowing sign and living room (mirror garden)
+
+The **glowing sign** (`buildSign` in `src/rooms/mirror-garden/living.ts`) stands at every mirrored house and beside the landing of the jetty: a trunk-wood post, a dark blue board (`#16224f`, warm frame `#ffcf80`, lettering `#ffe6b8`, unlit so it glows) that turns towards the camera, and a soft warm pool of light on the ground. The board shows one word (the house title, or "Welcome"); E/Enter/Space or a tap shows its sentence in the text box. A tap carries the pick id `info:<id>`.
+
+The **living room** under the open sky lies on the grass at the pond: a rug (cream `#f0e0c8`, coral border `#f5a3a3`), TV on a low board, shelf with books, coffee table with snacks, sofa (petrol `#2e7d82`, coral cushions), floor lamp (warm shade, a small point light), beanbag (`#9cc8e8`) and two potted plants. Every piece except the plants is an info point: E/Enter/Space in front of it or a tap opens its large card. Furniture is an obstacle (rows of circles, `boxBlockers`). Outside the handheld view the text box and the card use the same look as in the handheld rooms (Press Start 2P, double frame), larger, above the hint line.
+
 ## 02 Typeface
 
 Not decided. The prototype uses DejaVu Sans (and DejaVu Sans Mono for the glasses mode) as a placeholder. The real typeface (for example a round sans) is chosen during planning.

@@ -406,6 +406,34 @@ canvas {
   outline-offset: calc(1px * var(--k));
 }
 
+/* Text box and card in a room with the free (non-handheld) view: above the hint line, larger type. */
+#app:not([data-pixel]) .textbox {
+  --k: 1.5;
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 3rem);
+  margin-bottom: 0;
+  width: min(calc(152px * var(--k) * 1.6), calc(100% - 1.5rem));
+}
+
+#app:not([data-pixel]) .card {
+  --k: 1.75;
+}
+
+#app:not([data-pixel]) .card-panel {
+  width: min(calc(180px * var(--k)), calc(100% - 1.5rem));
+  max-height: 85vh;
+  overflow: auto;
+}
+
+@media (min-width: 700px) {
+  #app:not([data-pixel]) .textbox {
+    --k: 2;
+  }
+
+  #app:not([data-pixel]) .card {
+    --k: 2.5;
+  }
+}
+
 /* Creativity room: walk buttons below the ghost, glasses button, placeholder panel. */
 .sphere-walk {
   position: fixed;

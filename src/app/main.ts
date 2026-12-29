@@ -5,6 +5,7 @@ import {
   shouldAskShadows,
   storedShadows,
 } from '../core/shadows';
+import { transitionKind } from '../core/transition';
 import { createI18n } from '../i18n';
 import { createRoomRegistry } from '../rooms';
 import { Game } from './game';
@@ -113,7 +114,31 @@ function syncRoomFromHash(): void {
   projects.render();
 }
 
-window.addEventListener('hashchange', syncRoomFromHash);
+/** A hash change came in while a door zoom ran: the last one is applied after it. */
+let pendingSync = false;
+
+function onHashChange(): void {
+  if (game.transition) {
+    pendingSync = true;
+    return;
+  }
+  const from = game.currentRoom?.id ?? null;
+  const to = roomIdFromHash(window.location.hash);
+  const kind = transitionKind(from, to);
+  if (!kind || !from || !to) {
+    syncRoomFromHash();
+    return;
+  }
+  // The project room is the one of the pair that is not the garden.
+  game.beginTransition(kind, kind === 'in' ? to : from, syncRoomFromHash);
+}
+
+game.onTransitionEnd = () => {
+  if (!pendingSync) return;
+  pendingSync = false;
+  syncRoomFromHash();
+};
+window.addEventListener('hashchange', onHashChange);
 game.onNotice = (keys) => menu.setNotice(keys);
 game.onNavigate = (id) => {
   if (roomIdFromHash(window.location.hash) !== id)

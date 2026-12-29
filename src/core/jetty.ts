@@ -56,9 +56,19 @@ export function moveWithJetty(
   mirrored = false,
   radius = WALKER_RADIUS,
 ): Point {
+  const dx = want.x - from.x;
+  const dz = want.z - from.z;
+  // Besides the straight and axis-parallel slides, try a few turned steps so that
+  // the walker glides around the round obstacles (a gap between two of them is
+  // passable even where the axis slides are blocked).
+  const turned = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2].map((a) => {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    return { x: from.x + dx * c - dz * s, z: from.z + dx * s + dz * c };
+  });
   return (
-    [want, { x: want.x, z: from.z }, { x: from.x, z: want.z }].find((q) =>
-      canStandOrJetty(layout, q, mirrored, radius),
+    [want, { x: want.x, z: from.z }, { x: from.x, z: want.z }, ...turned].find(
+      (q) => canStandOrJetty(layout, q, mirrored, radius),
     ) ?? from
   );
 }
