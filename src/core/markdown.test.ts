@@ -126,6 +126,15 @@ describe('raw HTML', () => {
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
   });
 
+  it('rejects javascript: hidden behind control characters', () => {
+    expect(renderInline('[a](\x01javascript:alert(1))')).not.toContain(
+      'javascript',
+    );
+    expect(renderInline('![a](\x01javascript:alert)')).not.toContain(
+      'javascript',
+    );
+  });
+
   it('turns javascript: links into #', () => {
     expect(renderInline('[x](javascript:alert)')).toBe('<a href="#">x</a>');
     expect(renderInline('![x](data:text/html,a)')).toContain('src="#"');

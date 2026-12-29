@@ -38,8 +38,11 @@ export function escapeHtml(text: string): string {
 }
 
 /** Only web links, mail links and relative paths; `javascript:` and similar become `#`. */
-function safeUrl(url: string, imageBase: string | undefined): string {
-  const scheme = /^\s*([a-z][a-z0-9+.-]*):/i.exec(url);
+function safeUrl(rawUrl: string, imageBase: string | undefined): string {
+  // Browsers ignore control characters and spaces in a URL; do the same before checking.
+  // eslint-disable-next-line no-control-regex
+  const url = rawUrl.replace(/[\u0000-\u0020\u007f]/g, '');
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url);
   if (scheme) {
     return ['http', 'https', 'mailto'].includes(scheme[1]!.toLowerCase())
       ? url
