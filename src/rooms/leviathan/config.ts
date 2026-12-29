@@ -1,5 +1,5 @@
 import type { Point } from '../../core/actions';
-import { fromShore, type Obstacle } from '../../core/leviathan';
+import { fromShore, type Obstacle, type Spot } from '../../core/leviathan';
 
 /** Where the walker starts (on the island, looking to the sea) and the hut behind it. */
 export const START: Point = fromShore(-14, 0);
@@ -48,4 +48,15 @@ export const OBSTACLES: readonly Obstacle[] = [...TREES, ...ROCKS];
 export const CAMERA_ONLY: readonly Obstacle[] = [
   { ...HUT, r: 2.2 },
   ...TREES.map((t) => ({ ...t, r: CROWN_RADIUS })),
+];
+
+/** Placeholder spots: near one, E opens a card (texts `leviathan.spot.<id>.title/text`). */
+export interface LeviathanSpot extends Spot {
+  /** Accent colour of the card (CSS). */
+  color: string;
+}
+
+export const SPOTS: readonly LeviathanSpot[] = [
+  { id: 'island', ...fromShore(-10, -3), reach: 2.5, color: '#e8b04a' },
+  { id: 'sea', ...fromShore(10, 0), reach: 3, color: '#4aa3c8' },
 ];

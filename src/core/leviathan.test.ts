@@ -12,11 +12,13 @@ import {
   isSea,
   moodAt,
   shoreDistance,
+  spotNear,
   stepChase,
   stepFigure,
   terrainAt,
   type Figure,
   type Obstacle,
+  type Spot,
 } from './leviathan';
 
 const idle = { x: 0, y: 0 };
@@ -180,5 +182,31 @@ describe('chase camera', () => {
     expect(s.heading).toBeLessThan(1);
     for (let i = 0; i < 300; i++) s = stepChase(s, f, [], 1 / 60);
     expect(s.heading).toBeCloseTo(1, 3);
+  });
+});
+
+describe('spots', () => {
+  const spots: Spot[] = [
+    { id: 'a', x: 0, z: 0, reach: 2 },
+    { id: 'b', x: 10, z: 0, reach: 2 },
+  ];
+
+  it('finds the spot the walker stands close to', () => {
+    expect(spotNear(spots, { x: 1, z: 1 })?.id).toBe('a');
+    expect(spotNear(spots, { x: 9, z: -1 })?.id).toBe('b');
+  });
+
+  it('finds nothing far from the spots', () => {
+    expect(spotNear(spots, { x: 5, z: 0 })).toBeNull();
+    expect(spotNear(spots, { x: 0, z: 2.5 })).toBeNull();
+    expect(spotNear([], { x: 0, z: 0 })).toBeNull();
+  });
+
+  it('takes the nearest when reaches overlap', () => {
+    const near: Spot[] = [
+      { id: 'far', x: 3, z: 0, reach: 5 },
+      { id: 'close', x: 1, z: 0, reach: 5 },
+    ];
+    expect(spotNear(near, { x: 0, z: 0 })?.id).toBe('close');
   });
 });

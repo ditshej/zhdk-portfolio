@@ -217,3 +217,26 @@ export function chasePose(f: Figure, state: ChaseState): ChasePose {
     ],
   };
 }
+
+/** A place where E opens a card: a point on the floor and how close the walker has to be. */
+export interface Spot extends Point {
+  id: string;
+  reach: number;
+}
+
+/** The nearest spot the walker stands close enough to, or null. */
+export function spotNear<T extends Spot>(
+  spots: readonly T[],
+  p: Point,
+): T | null {
+  let best: T | null = null;
+  let bestD = Infinity;
+  for (const s of spots) {
+    const d = Math.hypot(p.x - s.x, p.z - s.z);
+    if (d <= s.reach && d < bestD) {
+      best = s;
+      bestD = d;
+    }
+  }
+  return best;
+}
