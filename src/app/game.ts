@@ -307,6 +307,27 @@ export class Game {
     });
   }
 
+  /** Debug values of the active camera only; the garden rig values do not apply to pixel and pose rooms. */
+  private cameraDebug(focus: {
+    x: number;
+    z: number;
+  }): Record<string, unknown> {
+    if (this.pixel || this.pose) {
+      return { focus, kind: this.pixel ? 'pixel' : 'pose' };
+    }
+    return {
+      focus,
+      kind: 'rig',
+      goal: this.rig.goal(),
+      view: this.view,
+      overhang:
+        this.cameraBounds === null
+          ? 0
+          : parkOverhang(focus, this.view, this.cameraBounds),
+      maxStep: this.rig.maxStep,
+    };
+  }
+
   debugState(): Record<string, unknown> {
     const focus = this.pixel
       ? { ...this.pixelFocus }
@@ -319,16 +340,7 @@ export class Game {
       ...this.room?.debugState?.(),
       transition: this.transition,
       transitionSeconds: transitionSeconds(reducedMotion()),
-      camera: {
-        focus,
-        goal: this.rig.goal(),
-        view: this.view,
-        overhang:
-          this.pixel || this.cameraBounds === null || this.pose
-            ? 0
-            : parkOverhang(focus, this.view, this.cameraBounds),
-        maxStep: this.rig.maxStep,
-      },
+      camera: this.cameraDebug(focus),
     };
   }
 
