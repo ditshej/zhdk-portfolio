@@ -1,0 +1,12 @@
+AI review v0.1.0
+Commit: 4ea54d2d19e9527bf6f13294ec07bf15abfc8375f432f859529c45e1f5c171ba
+Range: initial..4ea54d2
+Model: claude-opus-5-5
+Date: 2026-12-29
+Status: pass
+
+Blocking findings:
+- none
+
+Minor findings:
+- none
