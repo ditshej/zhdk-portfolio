@@ -72,15 +72,6 @@ test.describe('door of house no. 2', () => {
       null,
       'creativity',
     ]);
-    // Door no. 1: the hint says "Opening soon" and the room stays.
-    const closed = s.houses[0];
-    if (!closed) throw new Error('no house');
-    await teleport(page, atDoor(closed));
-    await expect(page.getByTestId('door-hint')).toHaveText(
-      'Project 1 – Opening soon',
-    );
-    expect((await state(page)).room).toBe('entrance');
-    await expect(page).toHaveURL(/#\/entrance$/);
     // Door no. 2 opens.
     const open = s.houses[1];
     if (!open) throw new Error('no house');

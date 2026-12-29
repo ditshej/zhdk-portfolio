@@ -88,8 +88,8 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   await expect(page.getByTestId('door-hint')).toBeHidden();
 
   // The test hook takes the ghost to the path before the door; the last steps use the keyboard.
-  const route = start.routes[2];
-  const house = start.houses[2];
+  const route = start.routes[3];
+  const house = start.houses[3];
   const before = route?.[route.length - 2];
   if (!route || !house || !before) throw new Error('no route');
   // Aim closer to the door than `approach`, so the dead zone stays inside the reach.
@@ -141,7 +141,7 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   const at = await state(page);
   await expect(page.getByTestId('door-hint')).toBeVisible();
   await expect(page.getByTestId('door-hint')).toHaveText(
-    `Projekt ${(at.nearHouse ?? 0) + 1} – Bald geöffnet`,
+    'Projekt 4 – Diese Tür bleibt zu. Probier den Steg am Teich.',
   );
   expect(at.room).toBe('entrance');
   await page.keyboard.press('Enter');
@@ -221,10 +221,10 @@ test('click/tap: the ghost walks to a door, the hint shows in English, then goes
     else await page.mouse.click(at.x, at.y);
   };
   const s = await state(page);
-  const door = s.houses[2];
+  const door = s.houses[3];
   if (!door) throw new Error('no door');
-  // House 3 is far from the start: put the ghost a few steps before the door, so the tap lands on screen.
-  const lead = s.routes[2]?.at(-5);
+  // House 4 is far from the start: put the ghost a few steps before the door, so the tap lands on screen.
+  const lead = s.routes[3]?.at(-5);
   if (!lead) throw new Error('no route');
   await page.evaluate(
     ([x, z]) => window.__game?.teleport(x as number, z as number),
@@ -232,13 +232,13 @@ test('click/tap: the ghost walks to a door, the hint shows in English, then goes
   );
   await click(door.approach);
   await expect(page.getByTestId('door-hint')).toHaveText(
-    'Project 3 – Opening soon',
+    'Project 4 – This door stays shut. Try the jetty at the pond.',
     { timeout: 15_000 },
   );
   expect((await state(page)).room).toBe('entrance');
   // Walk back to the entrance: the hint goes away.
   // Walk back along the path (the start itself is off screen from here).
-  await click(s.routes[2]?.at(-12) ?? s.entrance.start);
+  await click(s.routes[3]?.at(-12) ?? s.entrance.start);
   await expect(page.getByTestId('door-hint')).toBeHidden({ timeout: 15_000 });
   expect((await state(page)).room).toBe('entrance');
 });
