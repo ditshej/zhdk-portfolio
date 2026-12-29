@@ -134,4 +134,11 @@ export const en = {
   'leviathan.turnLeft': 'Turn left',
   'leviathan.turnRight': 'Turn right',
   'leviathan.interact': 'Interact',
+  'read.title': 'Reading',
+  'read.toc': 'Contents',
+  'read.back': 'Back',
+  'read.next': 'Next',
+  'read.toGame': 'To the game',
+  'read.language': 'Language',
+  'read.page': 'Page',
 };
