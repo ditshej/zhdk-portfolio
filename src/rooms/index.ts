@@ -4,6 +4,7 @@ import { testB } from './test-b';
 import { entrance } from './entrance';
 import { hubOptcg } from './hub-optcg';
 import { creativity } from './creativity';
+import { reset } from './reset';
 import { mirrorGarden } from './mirror-garden';
 import { leviathan } from './leviathan';
 
@@ -13,6 +14,7 @@ export function createRoomRegistry(): RoomRegistry {
     .register(entrance)
     .register(hubOptcg)
     .register(creativity)
+    .register(reset)
     .register(mirrorGarden)
     .register(leviathan);
   // Test rooms exist only in dev and the e2e build, never for visitors.

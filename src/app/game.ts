@@ -42,6 +42,8 @@ export class Game {
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   private readonly perspective = new PerspectiveCamera(50, 1, 0.1, 200);
   private pose: CameraPose | null = null;
+  /** Focus of a camera pose with `follow` (set by the room). */
+  private readonly poseFocus = { x: 0, z: 0 };
   private readonly raycaster = new Raycaster();
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
   private room: Room | null = null;
@@ -216,6 +218,7 @@ export class Game {
     this.rig.reset();
     this.cameraBounds = null;
     this.pose = null;
+    this.poseFocus.x = this.poseFocus.z = 0;
     this.scene.background = null;
     this.veil.style.opacity = '0';
     this.room = next.create();
@@ -229,6 +232,11 @@ export class Game {
       arrivedFrom: from,
       goTo: (roomId) => this.onNavigate(roomId),
       setCameraFocus: (p: Point, snap = false) => {
+        if (this.pose?.follow) {
+          this.poseFocus.x = p.x;
+          this.poseFocus.z = p.z;
+          return;
+        }
         if (this.pixel) {
           this.pixelFocus.x = p.x;
           this.pixelFocus.z = p.z;
@@ -255,6 +263,7 @@ export class Game {
         this.pose = pose;
         if (!same) this.resize();
       },
+      cameraView: () => this.poseView(),
       holdAction: (action, on) => this.actions.hold(action, on),
       setBackground: (color) => {
         this.scene.background = color === null ? null : new Color(color);
@@ -299,7 +308,11 @@ export class Game {
   }
 
   debugState(): Record<string, unknown> {
-    const focus = this.pixel ? { ...this.pixelFocus } : { ...this.rig.focus };
+    const focus = this.pixel
+      ? { ...this.pixelFocus }
+      : this.pose?.follow
+        ? { ...this.poseFocus }
+        : { ...this.rig.focus };
     return {
       room: this.roomModule?.id ?? null,
       shadows: this.shadowsOn,
@@ -311,7 +324,7 @@ export class Game {
         goal: this.rig.goal(),
         view: this.view,
         overhang:
-          this.pixel || this.cameraBounds === null
+          this.pixel || this.cameraBounds === null || this.pose
             ? 0
             : parkOverhang(focus, this.view, this.cameraBounds),
         maxStep: this.rig.maxStep,
@@ -373,6 +386,15 @@ export class Game {
     return { x: left + ((v.x + 1) / 2) * w, y: top + ((1 - v.y) / 2) * h };
   }
 
+  /** Visible world size of a camera pose with a span (orthographic). */
+  private poseView(): View {
+    const aspect = window.innerWidth / window.innerHeight;
+    const span = this.pose?.span ?? 10;
+    return aspect >= 1
+      ? { width: span * aspect, height: span }
+      : { width: span, height: span / aspect };
+  }
+
   private get active(): OrthographicCamera | PerspectiveCamera {
     return this.pose?.fov ? this.perspective : this.camera;
   }
@@ -381,8 +403,16 @@ export class Game {
     const pose = this.pose;
     if (pose && !this.pixel) {
       const cam = this.active;
-      cam.position.set(...pose.position);
-      cam.lookAt(...pose.target);
+      const [ox, oz] = pose.follow
+        ? [this.poseFocus.x, this.poseFocus.z]
+        : [0, 0];
+      cam.up.set(...(pose.up ?? [0, 1, 0]));
+      cam.position.set(
+        pose.position[0] + ox,
+        pose.position[1],
+        pose.position[2] + oz,
+      );
+      cam.lookAt(pose.target[0] + ox, pose.target[1], pose.target[2] + oz);
       cam.updateMatrixWorld();
       return;
     }

@@ -88,8 +88,8 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   await expect(page.getByTestId('door-hint')).toBeHidden();
 
   // The test hook takes the ghost to the path before the door; the last steps use the keyboard.
-  const route = start.routes[2];
-  const house = start.houses[2];
+  const route = start.routes[3];
+  const house = start.houses[3];
   const before = route?.[route.length - 2];
   if (!route || !house || !before) throw new Error('no route');
   // Aim closer to the door than `approach`, so the dead zone stays inside the reach.
@@ -141,7 +141,7 @@ test('keyboard: the ghost walks to a door, the hint shows and the door stays clo
   const at = await state(page);
   await expect(page.getByTestId('door-hint')).toBeVisible();
   await expect(page.getByTestId('door-hint')).toHaveText(
-    `Projekt ${(at.nearHouse ?? 0) + 1} – Bald geöffnet`,
+    'Projekt 4 – Diese Tür bleibt zu. Probier den Steg am Teich.',
   );
   expect(at.room).toBe('entrance');
   await page.keyboard.press('Enter');
@@ -221,10 +221,10 @@ test('click/tap: the ghost walks to a door, the hint shows in English, then goes
     else await page.mouse.click(at.x, at.y);
   };
   const s = await state(page);
-  const door = s.houses[2];
+  const door = s.houses[3];
   if (!door) throw new Error('no door');
-  // House 3 is far from the start: put the ghost a few steps before the door, so the tap lands on screen.
-  const lead = s.routes[2]?.at(-5);
+  // House 4 is far from the start: put the ghost a few steps before the door, so the tap lands on screen.
+  const lead = s.routes[3]?.at(-5);
   if (!lead) throw new Error('no route');
   await page.evaluate(
     ([x, z]) => window.__game?.teleport(x as number, z as number),
@@ -232,13 +232,13 @@ test('click/tap: the ghost walks to a door, the hint shows in English, then goes
   );
   await click(door.approach);
   await expect(page.getByTestId('door-hint')).toHaveText(
-    'Project 3 – Opening soon',
+    'Project 4 – This door stays shut. Try the jetty at the pond.',
     { timeout: 15_000 },
   );
   expect((await state(page)).room).toBe('entrance');
   // Walk back to the entrance: the hint goes away.
   // Walk back along the path (the start itself is off screen from here).
-  await click(s.routes[2]?.at(-12) ?? s.entrance.start);
+  await click(s.routes[3]?.at(-12) ?? s.entrance.start);
   await expect(page.getByTestId('door-hint')).toBeHidden({ timeout: 15_000 });
   expect((await state(page)).room).toBe('entrance');
 });
@@ -549,8 +549,8 @@ async function pickProject(page: Page, house: number) {
   await page.locator(`[data-pick="house:${house}"]`).click();
 }
 
-// Houses 1, 2 and 5 (index 0, 1 and 4) open a room; see leviathan, hub-optcg and creativity specs.
-for (const house of [2, 3]) {
+// Houses 1, 2, 3 and 5 (index 0, 1, 2, 4) open a room; see leviathan, hub-optcg, reset and creativity specs.
+for (const house of [3]) {
   test(`picking house ${house + 1} in the Projects list walks the ghost along the paths to its door`, async ({
     page,
   }) => {
@@ -763,7 +763,7 @@ test('the Projects overlay: pick a house, the ghost walks to its door; Escape an
   await expect(panel.locator('[data-pick]')).toHaveText([
     'Leviathan',
     'Projekt 2',
-    'Projekt 3',
+    'Reset',
     'Projekt 4',
     'Projekt 5',
   ]);
@@ -785,23 +785,23 @@ test('the Projects overlay: pick a house, the ghost walks to its door; Escape an
   await expect(panel).toBeHidden();
   // Enter on a focused entry picks it.
   // Start close to the door (test hook), so the walk is short under load.
-  const near = (await state(page)).routes[2]?.at(-4);
+  const near = (await state(page)).routes[3]?.at(-4);
   if (!near) throw new Error('no route');
   await page.evaluate(
     ([x, z]) => window.__game?.teleport(x as number, z as number),
     [near.x, near.z],
   );
   await button.click();
-  await panel.locator('[data-pick="house:2"]').focus();
+  await panel.locator('[data-pick="house:3"]').focus();
   await page.keyboard.press('Enter');
   await expect(panel).toBeHidden();
   await expect
     .poll(async () => (await state(page)).routeHouse, { timeout: 5_000 })
-    .toBe(2);
+    .toBe(3);
   await fast(page, 25);
   await expect
     .poll(async () => (await state(page)).nearHouse, { timeout: 20_000 })
-    .toBe(2);
+    .toBe(3);
 });
 
 test('keys held while the Projects overlay opens do not keep walking the ghost', async ({
