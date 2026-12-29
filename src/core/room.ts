@@ -69,6 +69,8 @@ export interface Room {
   setShadows?(on: boolean): void;
   /** Entries of the projects list: a pick id (`house:<n>`) and the title key. */
   projects?(): readonly { pick: string; titleKey: TranslationKey }[];
+  /** World point of the door that leads to this room (for the door zoom), or null. */
+  doorPoint?(roomId: string): Point | null;
   /** Test hook: moves the walker to a point (dev/e2e builds only). */
   teleport?(point: Point): void;
   /** Read-only state for tests (exposed via `window.__game` in dev/e2e builds). */
