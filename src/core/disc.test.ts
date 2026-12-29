@@ -108,6 +108,17 @@ describe('discPath', () => {
       expect(Math.hypot(p.x, p.z)).toBeLessThanOrEqual(9.5 + 1e-6);
   });
 
+  it('keeps exactly the walker radius to obstacles (no extra margin)', () => {
+    const o = disc.obstacles[0] as { x: number; z: number; r: number };
+    const path = discPath(disc, { x: o.x - 4, z: o.z }, { x: o.x + 4, z: o.z });
+    const all = [{ x: o.x - 4, z: o.z }, ...path];
+    expect(gap(all, o)).toBeGreaterThanOrEqual(o.r + disc.walker - 1e-6);
+    expect(canStand(disc, { x: o.x + o.r + disc.walker, z: o.z })).toBe(true);
+    expect(canStand(disc, { x: o.x + o.r + disc.walker - 0.01, z: o.z })).toBe(
+      false,
+    );
+  });
+
   it('goes straight when nothing is in the way', () => {
     expect(discPath(disc, { x: -4, z: 5 }, { x: 4, z: 5 })).toEqual([
       { x: 4, z: 5 },

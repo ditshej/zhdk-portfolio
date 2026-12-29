@@ -15,8 +15,6 @@ export interface Disc {
   obstacles: readonly Circle[];
 }
 
-/** Extra distance kept from obstacles and the wall when planning a path. */
-const MARGIN = 0.03;
 const EPS = 1e-9;
 
 /** Largest distance of the walker's centre from the middle. */
@@ -77,12 +75,6 @@ export function nearestStandable(disc: Disc, p: Point): Point {
  */
 export function discPath(disc: Disc, from: Point, to: Point): Point[] {
   const aim = nearestStandable(disc, to);
-  const padded: Disc = {
-    ...disc,
-    walker: disc.walker + MARGIN,
-    radius: disc.radius,
-  };
-  const standable = (p: Point) =>
-    Math.hypot(p.x, p.z) <= reach(disc) + EPS && canStand(padded, p, MARGIN);
+  const standable = (p: Point) => canStand(disc, p);
   return findPath(standable, from, aim, { radius: disc.radius, cell: 0.4 });
 }

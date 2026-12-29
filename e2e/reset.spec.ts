@@ -11,7 +11,7 @@ type State = {
   torches: { present: boolean }[];
   houses: { door: Pt; approach: Pt; targetRoom: string | null }[];
   routes: Pt[][];
-  camera: { focus: Pt };
+  camera: { focus: Pt; kind: string; goal?: unknown; maxStep?: number };
 };
 
 const hasWebGL = (page: Page) =>
@@ -65,6 +65,18 @@ test('house 3 opens the room; coming back the ghost stands in front of it', asyn
       (await state(page)).ghost as Pt,
     ),
   ).toBeLessThan(0.01);
+});
+
+test('the camera debug state only holds values of the active camera', async ({
+  page,
+}) => {
+  await page.goto('/#/reset');
+  await expect.poll(async () => (await state(page)).room).toBe('reset');
+  const cam = (await state(page)).camera;
+  expect(cam.kind).toBe('pose');
+  expect(cam.focus).toBeDefined();
+  expect(cam.goal).toBeUndefined();
+  expect(cam.maxStep).toBeUndefined();
 });
 
 test('the projects list leads the ghost to house 3 and into the room', async ({
