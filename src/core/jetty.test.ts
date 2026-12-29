@@ -18,6 +18,13 @@ import {
   WATER_LEVEL,
 } from './jetty';
 import { mirrorLayout } from './mirror';
+import {
+  blockers,
+  clearRoomZone,
+  houseSigns,
+  welcomeSign,
+} from '../rooms/mirror-garden/config';
+import { followRoute, type RouteProgress } from './follow';
 
 const day = layoutPark(PARK, HOUSES, FLOWER_SEED);
 const night = mirrorLayout(day);
@@ -185,5 +192,28 @@ describe('jettyWalkPath', () => {
     const a = day.start;
     const b = { x: 2, z: 6 };
     expect(jettyWalkPath(day, a, b)).toEqual(jettyWalkPath(day, a, b, false));
+  });
+
+  it('leaves the living room towards the jetty with coarse steps', () => {
+    const base = clearRoomZone(night);
+    const signs = [
+      welcomeSign(),
+      ...houseSigns(base, (p) => canStand(base, p)),
+    ];
+    const solid = { ...base, trees: [...base.trees, ...blockers(signs)] };
+    for (const step of [0.05, 0.12, 0.25]) {
+      let pos = { x: -2.5, z: 3.2 };
+      const goal = jettyEnd(true);
+      const route = jettyWalkPath(solid, pos, goal, true);
+      expect(route.length).toBeGreaterThan(0);
+      let progress: RouteProgress = { index: 0 };
+      for (let i = 0; i < 4000; i++) {
+        const next = followRoute(route, progress, pos, step);
+        progress = next.progress;
+        if (!next.want) break;
+        pos = moveWithJetty(solid, pos, next.want, true);
+      }
+      expect(Math.hypot(pos.x - goal.x, pos.z - goal.z)).toBeLessThan(0.4);
+    }
   });
 });
