@@ -155,7 +155,7 @@ test.describe('living room', () => {
       (i) => i.id === 'beanbag',
     );
     if (!beanbag) throw new Error('no beanbag');
-    await teleport(page, { x: -2.5, z: 4.6 });
+    await teleport(page, { x: 0.6, z: 2.1 });
     await cameraSettled(page);
     await tapInfo(page, isMobile, beanbag);
     await expect
