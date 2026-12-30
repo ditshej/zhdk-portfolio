@@ -52,26 +52,38 @@ function safeUrl(rawUrl: string, imageBase: string | undefined): string {
   return url;
 }
 
-/** Inline Markdown: code, images, links, bold, italic. Input is escaped first. */
+/** Emphasis on plain text only (never on generated tags or attributes). */
+function renderEmphasis(text: string): string {
+  return escapeHtml(text)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/(^|[^\w])_(.+?)_(?!\w)/g, '$1<em>$2</em>');
+}
+
+const IMAGE_OR_LINK = /!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)/g;
+
+/**
+ * Inline Markdown: code, images, links, bold, italic. The text is split into tokens first
+ * (code, image, link, text); every token is rendered on its own and escaped, so generated
+ * tags and attributes never pass through a Markdown rule again.
+ */
 export function renderInline(text: string, imageBase?: string): string {
   return text
     .split(/(`[^`\n]+`)/)
     .map((part, i) => {
       if (i % 2 === 1) return `<code>${escapeHtml(part.slice(1, -1))}</code>`;
-      return escapeHtml(part)
-        .replace(
-          /!\[([^\]]*)\]\(([^)\s]+)\)/g,
-          (_m, alt: string, src: string) =>
-            `<img src="${safeUrl(src, imageBase)}" alt="${alt}" loading="lazy">`,
-        )
-        .replace(
-          /\[([^\]]+)\]\(([^)\s]+)\)/g,
-          (_m, label: string, href: string) =>
-            `<a href="${safeUrl(href, undefined)}">${label}</a>`,
-        )
-        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*(.+?)\*/g, '<em>$1</em>')
-        .replace(/(^|[^\w])_(.+?)_(?!\w)/g, '$1<em>$2</em>');
+      let html = '';
+      let last = 0;
+      for (const m of part.matchAll(IMAGE_OR_LINK)) {
+        html += renderEmphasis(part.slice(last, m.index));
+        last = m.index + m[0].length;
+        if (m[2] !== undefined) {
+          html += `<img src="${escapeHtml(safeUrl(m[2], imageBase))}" alt="${escapeHtml(m[1]!)}" loading="lazy">`;
+        } else {
+          html += `<a href="${escapeHtml(safeUrl(m[4]!, undefined))}">${renderEmphasis(m[3]!)}</a>`;
+        }
+      }
+      return html + renderEmphasis(part.slice(last));
     })
     .join('');
 }

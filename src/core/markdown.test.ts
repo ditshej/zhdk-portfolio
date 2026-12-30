@@ -170,3 +170,31 @@ describe('frontmatter', () => {
     );
   });
 });
+
+describe('renderInline tokens', () => {
+  it('keeps nested image/link syntax out of the alt attribute', () => {
+    const html = renderInline('![a [b](https://example.com) c](images/a.png)');
+    const alt = /alt="([^"]*)"/.exec(html)![1]!;
+    expect(alt).not.toContain('<');
+    expect(html.match(/<img /g)).toHaveLength(1);
+  });
+
+  it('leaves * and _ in image and link URLs unchanged', () => {
+    expect(renderInline('![x](a*b*c.png)', '/r/')).toContain(
+      'src="/r/a*b*c.png"',
+    );
+    expect(renderInline('![x](a_b_c.png)', '/r/')).toContain(
+      'src="/r/a_b_c.png"',
+    );
+    expect(renderInline('[x](https://a.ch/*b*/_c_)')).toContain(
+      'href="https://a.ch/*b*/_c_"',
+    );
+  });
+
+  it('applies emphasis in link text and escapes attributes', () => {
+    expect(renderInline('[**x**](https://a.ch)')).toBe(
+      '<a href="https://a.ch"><strong>x</strong></a>',
+    );
+    expect(renderInline('![a"b](x.png)')).toContain('alt="a&quot;b"');
+  });
+});
