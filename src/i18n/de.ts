@@ -139,4 +139,11 @@ export const de: Messages = {
   'leviathan.turnLeft': 'Nach links drehen',
   'leviathan.turnRight': 'Nach rechts drehen',
   'leviathan.interact': 'Interagieren',
+  'read.title': 'Lesen',
+  'read.toc': 'Inhaltsverzeichnis',
+  'read.back': 'Zurück',
+  'read.next': 'Weiter',
+  'read.toGame': 'Ins Spiel',
+  'read.language': 'Sprache',
+  'read.page': 'Seite',
 };

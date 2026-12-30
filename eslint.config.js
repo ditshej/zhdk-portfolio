@@ -19,4 +19,15 @@ export default tseslint.config(
   {
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
+  {
+    // Regex groups and checked list indexes are typed `T | undefined` (noUncheckedIndexedAccess);
+    // in the content parser and build plugin the shape is known from the pattern.
+    files: [
+      'src/core/markdown*.ts',
+      'src/core/book*.ts',
+      'src/core/readpage*.ts',
+      'tools/**/*.ts',
+    ],
+    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+  },
 );
