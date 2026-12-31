@@ -123,6 +123,84 @@ test('figure stands still while open; held keys are released', async ({
   expect(after.z).toBeCloseTo(before.z, 1);
 });
 
+test('a stored route does not walk on behind the open book', async ({
+  page,
+  isMobile,
+}) => {
+  const target = { x: 3, z: -3 };
+  const at = await page.evaluate(
+    ([x, z]) => window.__game?.project(x as number, z as number),
+    [target.x, target.z],
+  );
+  if (!at) throw new Error('no projection');
+  // Slow time: the figure is still underway when the book opens.
+  await page.evaluate(() => window.__game?.setTimeScale(0.25));
+  if (isMobile) await page.touchscreen.tap(at.x, at.y);
+  else await page.mouse.click(at.x, at.y);
+  // The room has taken over the route once the figure moves.
+  await expect
+    .poll(async () => {
+      const c = (await state(page)).cube;
+      return Math.hypot(c.x, c.z);
+    })
+    .toBeGreaterThan(0.3);
+  await openBook(page);
+  const before = (await state(page)).cube;
+  // Fast time: many frames pass, the figure would reach the target within them.
+  await page.evaluate(() => window.__game?.setTimeScale(8));
+  await page.waitForTimeout(1500); // reason: the absence of movement can only be observed over time
+  await page.evaluate(() => window.__game?.setTimeScale(1));
+  const after = await state(page);
+  expect(after.book).not.toBeNull();
+  expect(after.cube.x).toBeCloseTo(before.x, 5);
+  expect(after.cube.z).toBeCloseTo(before.z, 5);
+  // After closing, the stored route goes on (behaviour of the placeholder room).
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).cube.x).not.toBe(before.x);
+});
+
+test('touch swipe turns pages; vertical scrolling does not', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'Real touch input needs the Chrome DevTools protocol',
+  );
+  await openBook(page);
+  const cdp = await page.context().newCDPSession(page);
+  const box = await page.locator('.book-panel').boundingBox();
+  if (!box) throw new Error('no layout');
+  const y = box.y + box.height / 2;
+  const touch = async (from: [number, number], to: [number, number]) => {
+    const pt = (p: [number, number]) => [{ x: p[0], y: p[1] }];
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: pt(from),
+    });
+    for (let i = 1; i <= 6; i++) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: pt([
+          from[0] + ((to[0] - from[0]) * i) / 6,
+          from[1] + ((to[1] - from[1]) * i) / 6,
+        ]),
+      });
+    }
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+  };
+  // Vertical drag: the page stays.
+  await touch([box.x + box.width / 2, y + 60], [box.x + box.width / 2, y - 60]);
+  await expect(page.getByTestId('book-count')).toHaveText('1 / 3');
+  await touch([box.x + box.width * 0.8, y], [box.x + box.width * 0.2, y]);
+  await expect(page.getByTestId('book-count')).toHaveText('2 / 3');
+  await touch([box.x + box.width * 0.2, y], [box.x + box.width * 0.8, y]);
+  await expect(page.getByTestId('book-count')).toHaveText('1 / 3');
+});
+
 test('default and leviathan theme', async ({ page }) => {
   await openBook(page);
   await expect(page.getByTestId('book')).toHaveAttribute(

@@ -109,9 +109,9 @@ export class Game {
     this.resize();
   }
 
-  /** Gives rooms access to texts and language changes. Call before the first room is mounted. */
   private unsubscribeLocale: (() => void) | null = null;
 
+  /** Gives rooms access to texts and language changes. Call before the first room is mounted. */
   setI18n(i18n: I18n): void {
     this.i18n = i18n;
     this.book?.dispose();
@@ -387,7 +387,9 @@ export class Game {
         const input = this.actions.poll();
         // During the door zoom and while a book is open the figure stands still.
         const idle = this.door !== null || this.bookOpen;
-        this.room?.update(stepDt, idle ? IDLE : input);
+        // A book freezes the room completely: rooms may follow a stored route or run arrival
+        // actions even without input, so no update at all (works for every room).
+        if (!this.bookOpen) this.room?.update(stepDt, idle ? IDLE : input);
         if (idle) this.actions.releaseAll();
         this.rig.step(stepDt);
       }

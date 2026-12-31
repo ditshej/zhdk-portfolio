@@ -11,5 +11,6 @@ export const testBook: RoomModule = {
       cubeColor: 0x2f6f7e,
       cubeAltColor: 0xf08a7c,
       book: 'shaman',
+      storedRoute: true,
     }),
 };

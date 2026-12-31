@@ -16,6 +16,8 @@ export interface PlaceholderOptions {
   cubeAltColor: number;
   /** Test only: interact opens this book (default theme), the glasses key opens it with the `leviathan` theme. */
   book?: string;
+  /** Test only: a tap target is kept inside the room and followed even without input (like the entrance walker). */
+  storedRoute?: boolean;
 }
 
 const SPEED = 4; // world units per second
@@ -31,6 +33,7 @@ export function createPlaceholderRoom(options: PlaceholderOptions): Room {
   let marker: Mesh | null = null;
   let interactions = 0;
   let target: { x: number; z: number } | null = null;
+  let route: { x: number; z: number } | null = null;
 
   const clamp = (v: number) => Math.max(-LIMIT, Math.min(LIMIT, v));
 
@@ -67,14 +70,15 @@ export function createPlaceholderRoom(options: PlaceholderOptions): Room {
         interactions % 2 === 0 ? options.cubeColor : options.cubeAltColor,
       );
 
-      target = actions.target;
+      if (options.storedRoute && actions.target) route = { ...actions.target };
+      target = options.storedRoute ? route : actions.target;
       const dir = moveToWorld(actions.move);
       if (dir.x !== 0 || dir.z !== 0) {
         // Keyboard movement wins over a pending target.
         cube.position.x = clamp(cube.position.x + dir.x * SPEED * dt);
         cube.position.z = clamp(cube.position.z + dir.z * SPEED * dt);
         ctx?.clearTarget();
-        target = null;
+        target = route = null;
       } else if (target) {
         const dx = target.x - cube.position.x;
         const dz = target.z - cube.position.z;
@@ -84,7 +88,7 @@ export function createPlaceholderRoom(options: PlaceholderOptions): Room {
           cube.position.x = clamp(target.x);
           cube.position.z = clamp(target.z);
           ctx?.clearTarget();
-          target = null;
+          target = route = null;
         } else {
           cube.position.x = clamp(cube.position.x + (dx / dist) * step);
           cube.position.z = clamp(cube.position.z + (dz / dist) * step);
@@ -104,7 +108,7 @@ export function createPlaceholderRoom(options: PlaceholderOptions): Room {
       floor = cube = marker = null;
       scene = null;
       ctx = null;
-      target = null;
+      target = route = null;
     },
 
     debugState() {
