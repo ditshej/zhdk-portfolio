@@ -26,6 +26,8 @@ import {
 } from '../core/transition';
 import { Textbox } from './textbox';
 import { Card } from './card';
+import { BookModal } from './book';
+import { books } from 'virtual:books';
 import { TILE_PX, VIEW_COLS, VIEW_ROWS, pixelScale } from '../core/tilegrid';
 
 /** Space kept free above and below the handheld picture for the top bar and the hint. */
@@ -59,6 +61,7 @@ export class Game {
   /** Handheld mode: the room sets the camera focus itself (tile units, top-down). */
   private readonly textbox: Textbox;
   private readonly card: Card;
+  private book: BookModal | null = null;
   private readonly veil = document.createElement('div');
   private pixel = false;
   private readonly pixelFocus = { x: 0, z: 0 };
@@ -83,7 +86,7 @@ export class Game {
 
   constructor(
     private readonly registry: RoomRegistry,
-    container: HTMLElement,
+    private readonly container: HTMLElement,
   ) {
     this.renderer = createRenderer();
     this.canvas = this.renderer?.domElement ?? null;
@@ -109,6 +112,19 @@ export class Game {
   /** Gives rooms access to texts and language changes. Call before the first room is mounted. */
   setI18n(i18n: I18n): void {
     this.i18n = i18n;
+    this.book?.dispose();
+    this.book = new BookModal(this.container, {
+      books,
+      locale: () => i18n.locale,
+      text: (key) => i18n.t(key),
+      onClose: () => this.book?.hide(),
+    });
+    i18n.subscribe(() => this.book?.refresh());
+  }
+
+  /** A book is open: the room gets no input and the keyboard belongs to the book. */
+  get bookOpen(): boolean {
+    return this.book?.isOpen ?? false;
   }
 
   /** The mounted room instance (for the dev/e2e test hook). */
@@ -212,6 +228,7 @@ export class Game {
     this.onNotice(null);
     this.textbox.hide();
     this.card.set(null);
+    this.book?.hide();
     this.actions.setTarget(null);
     // A key still held while a door was passed must not carry the walker on in the next room.
     this.actions.releaseAll();
@@ -273,6 +290,12 @@ export class Game {
       },
       setDialog: (text) => this.textbox.set(text),
       setCard: (card) => this.card.set(card),
+      openBook: (id, theme) => {
+        // Keys held and a pending tap target must not carry the walker on behind the book.
+        this.actions.releaseAll();
+        this.actions.setTarget(null);
+        return this.book?.open(id, theme) ?? false;
+      },
       setNotice: (keys) => this.onNotice(keys),
       text: (key) => this.i18n?.t(key) ?? key,
       onLocale: (listener) => this.i18n?.subscribe(listener) ?? (() => {}),
@@ -338,6 +361,7 @@ export class Game {
       room: this.roomModule?.id ?? null,
       shadows: this.shadowsOn,
       ...this.room?.debugState?.(),
+      book: this.book?.state() ?? null,
       transition: this.transition,
       transitionSeconds: transitionSeconds(reducedMotion()),
       camera: this.cameraDebug(focus),
@@ -357,9 +381,10 @@ export class Game {
       const stepDt = (dt * this.timeScale) / steps;
       for (let i = 0; i < steps; i++) {
         const input = this.actions.poll();
-        // During the door zoom the figure stands still.
-        this.room?.update(stepDt, this.door ? IDLE : input);
-        if (this.door) this.actions.releaseAll();
+        // During the door zoom and while a book is open the figure stands still.
+        const idle = this.door !== null || this.bookOpen;
+        this.room?.update(stepDt, idle ? IDLE : input);
+        if (idle) this.actions.releaseAll();
         this.rig.step(stepDt);
       }
       this.placeCamera();
@@ -376,6 +401,7 @@ export class Game {
     this.room?.unmount();
     this.textbox.dispose();
     this.card.dispose();
+    this.book?.dispose();
     this.veil.remove();
     this.renderer?.dispose();
   }

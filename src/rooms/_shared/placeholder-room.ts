@@ -14,6 +14,8 @@ export interface PlaceholderOptions {
   floorColor: number;
   cubeColor: number;
   cubeAltColor: number;
+  /** Test only: interact opens this book (default theme), the glasses key opens it with the `leviathan` theme. */
+  book?: string;
 }
 
 const SPEED = 4; // world units per second
@@ -56,6 +58,10 @@ export function createPlaceholderRoom(options: PlaceholderOptions): Room {
 
     update(dt, actions: ActionState) {
       if (!cube || !marker) return;
+      if (options.book && (actions.interact || actions.glasses)) {
+        ctx?.openBook(options.book, actions.glasses ? 'leviathan' : 'default');
+        return;
+      }
       interactions += actions.interact ? 1 : 0;
       (cube.material as MeshBasicMaterial).color.setHex(
         interactions % 2 === 0 ? options.cubeColor : options.cubeAltColor,

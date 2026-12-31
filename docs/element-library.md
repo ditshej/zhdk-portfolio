@@ -129,6 +129,10 @@ Room sign, buttons (normal, active, hover, off), main and secondary button, icon
 
 ![UI elements](element-library/ui-elements.png)
 
+### Book modal
+
+Large page modal for the book texts, opened with `RoomContext.openBook(id, theme)`. Gap to the screen edge at most 24 px (8 px on phones). Look comes from `data-theme` on `.book` and the variables `--book-gap`, `--book-bg`, `--book-border`, `--book-radius`, `--book-font` (and more) in `src/app/style.css`. Themes: `default` and `leviathan` (parchment, serif). A new room theme is one more `.book[data-theme='<room>']` block. Content blocks (columns, gallery, wide, note) use `src/read/blocks.css`, the same as the reading website.
+
 ## 04 Room blocks
 
 15 blocks, each shown alone with the same camera and light as in the game:

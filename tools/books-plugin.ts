@@ -55,12 +55,15 @@ function readContent(root: string): {
  */
 export function booksPlugin(): Plugin {
   let root = process.cwd();
-  const cssPath = () => join(root, 'src/read/read.css');
+  const css = () =>
+    ['blocks.css', 'read.css']
+      .map((f) => readFileSync(join(root, 'src/read', f), 'utf8'))
+      .join('\n');
   const load = (): BuiltBooks & { site: Map<string, string | Buffer> } => {
     const { files, images } = readContent(root);
     const built = buildBooks(files);
     const site = new Map<string, string | Buffer>(renderSite(built.books));
-    site.set('read/read.css', readFileSync(cssPath(), 'utf8'));
+    site.set('read/read.css', css());
     images.forEach((data, path) => site.set(path, data));
     return { ...built, site };
   };

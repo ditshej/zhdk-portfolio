@@ -65,6 +65,12 @@ export interface RoomContext {
   setDialog(text: string | null): void;
   /** Shows the large card over the handheld picture, or hides it with null. */
   setCard(card: CardView | null): void;
+  /**
+   * Opens the book `id` (from `content/<id>/`) on page 1 as a large modal; the walker stands still
+   * while it is open. `theme` picks its look (`data-theme`, default `default`). False for an
+   * unknown book. The core closes it on a room switch.
+   */
+  openBook(id: string, theme?: string): boolean;
   /** Shows a short notice made of these keys (joined by the menu), or hides it with null. */
   setNotice(keys: readonly TranslationKey[] | null): void;
 }

@@ -144,7 +144,10 @@ game.onNavigate = (id) => {
   if (roomIdFromHash(window.location.hash) !== id)
     window.location.hash = hashForRoom(id);
 };
-bindKeyboard(game.actions, () => menu.isOpen || projects.isOpen);
+bindKeyboard(
+  game.actions,
+  () => menu.isOpen || projects.isOpen || game.bookOpen,
+);
 syncRoomFromHash();
 game.start();
 
