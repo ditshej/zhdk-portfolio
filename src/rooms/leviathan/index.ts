@@ -17,6 +17,7 @@ import {
   moodAt,
   spotNear,
   stepChase,
+  standBefore,
   stepFigure,
   terrainAt,
   type ChaseState,
@@ -29,14 +30,20 @@ import { disposeTree } from '../entrance/scene';
 import {
   CAMERA_ONLY,
   EXIT_ROOM,
+  FIRE,
   HUT_DOOR,
   HUT_DOOR_RADIUS,
   OBSTACLES,
+  PLACES,
+  SHAMAN,
+  SHAMAN_BOOK,
+  SHAMAN_REACH,
   SPOTS,
   START,
   START_HEADING,
   type LeviathanSpot,
 } from './config';
+import { createCamp, faceShaman, type Camp } from './camp';
 import { createCaptainHat } from './hat';
 import { createLeviathanUi, type LeviathanUi } from './ui';
 import { COLORS, lerpColor, lookAt } from './palette';
@@ -91,6 +98,8 @@ function createLeviathan(): Room {
   let ui: LeviathanUi | null = null;
   let stopLocale: (() => void) | null = null;
   let interacts = 0;
+  let camp: Camp | null = null;
+  let still = false;
 
   const cardView = (spot: LeviathanSpot, c: RoomContext): CardView => ({
     color: spot.color,
@@ -106,6 +115,9 @@ function createLeviathan(): Room {
     cardSpot = null;
     ctx?.setCard(null);
   };
+
+  const shamanNear = (): boolean =>
+    Math.hypot(figure.x - SHAMAN.x, figure.z - SHAMAN.z) <= SHAMAN_REACH;
 
   const publishCamera = (): void => {
     if (!ctx) return;
@@ -161,8 +173,15 @@ function createLeviathan(): Room {
   return {
     mount(context) {
       ctx = context;
-      figure = { ...START, heading: START_HEADING };
+      const placed = PLACES[context.place ?? ''];
+      // A place by URL (`/#/leviathan/shaman`) puts the walker there, looking at it; others start as usual.
+      figure = placed
+        ? standBefore(placed.target, START, placed.stand)
+        : { ...START, heading: START_HEADING };
       chase = chaseState(figure);
+      still =
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ===
+        true;
       time = 0;
       leaving = false;
       moving = false;
@@ -176,7 +195,9 @@ function createLeviathan(): Room {
       boat = createBoat();
       boat.visible = false;
       markers = SPOTS.map(createSpotMarker);
-      root.add(world.group, createRim(), boat, ghost, ...markers);
+      camp = createCamp();
+      faceShaman(camp, START);
+      root.add(world.group, camp.group, createRim(), boat, ghost, ...markers);
       cardSpot = null;
       context.scene.add(root);
       applyLook();
@@ -203,8 +224,11 @@ function createLeviathan(): Room {
         moving = false;
       } else if (!leaving) {
         if (actions.interact) {
-          const near = spotNear(SPOTS, figure);
-          if (near) openCard(near);
+          if (shamanNear()) ctx.openBook(SHAMAN_BOOK, 'leviathan');
+          else {
+            const near = spotNear(SPOTS, figure);
+            if (near) openCard(near);
+          }
         }
         figure = stepFigure(figure, actions.move, dt, OBSTACLES);
         moving = actions.move.y !== 0;
@@ -226,6 +250,7 @@ function createLeviathan(): Room {
       // Smooth mood so the weather does not flicker at the beach.
       const goal = moodAt(figure);
       mood += (goal - mood) * Math.min(1, 3 * dt);
+      camp?.animate(time, still);
       applyLook();
       place();
       publishCamera();
@@ -261,7 +286,7 @@ function createLeviathan(): Room {
         root.removeFromParent();
         disposeTree(root);
       }
-      root = world = ghost = boat = null;
+      root = world = ghost = boat = camp = null;
       ctx = null;
     },
 
@@ -282,6 +307,13 @@ function createLeviathan(): Room {
         },
         spots: SPOTS.map((p) => ({ id: p.id, x: p.x, z: p.z, reach: p.reach })),
         near: spotNear(SPOTS, figure)?.id ?? null,
+        shaman: {
+          x: SHAMAN.x,
+          z: SHAMAN.z,
+          reach: SHAMAN_REACH,
+          near: shamanNear(),
+        },
+        fire: { x: FIRE.x, z: FIRE.z, r: FIRE.r },
         card: cardSpot && {
           id: cardSpot.id,
           title: ctx?.text(

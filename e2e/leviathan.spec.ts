@@ -16,6 +16,9 @@ type State = {
   card: { id: string; title: string } | null;
   houses: { door: Pt; approach: Pt }[];
   interacts: number;
+  shaman: { x: number; z: number; reach: number; near: boolean };
+  fire: { x: number; z: number; r: number };
+  book: { id: string; page: number; pages: number } | null;
 };
 
 const hasWebGL = (page: Page) =>
@@ -440,5 +443,75 @@ test.describe('leviathan phone buttons', () => {
     });
     const after = await state(page);
     expect(dist(after.ghost, before.ghost)).toBeLessThan(0.001);
+  });
+});
+
+test.describe('campfire, shaman and places by URL', () => {
+  test('/#/leviathan/shaman stands before the shaman, looking at him', async ({
+    page,
+  }) => {
+    await page.goto('/#/leviathan/shaman');
+    await expect.poll(() => room(page)).toBe('leviathan');
+    test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
+    const s = await state(page);
+    expect(dist(s.ghost, s.shaman)).toBeLessThan(s.shaman.reach);
+    expect(s.shaman.near).toBe(true);
+    // Looking at him: the looking direction points to the shaman.
+    const toX = s.shaman.x - s.ghost.x;
+    const toZ = s.shaman.z - s.ghost.z;
+    const len = Math.hypot(toX, toZ);
+    expect(
+      (toX * Math.sin(s.angle) + toZ * Math.cos(s.angle)) / len,
+    ).toBeGreaterThan(0.99);
+    // E talks to him: the book opens on page 1.
+    await page.keyboard.press('KeyE');
+    await expect
+      .poll(async () => (await state(page)).book)
+      .toMatchObject({ id: 'shaman', page: 1 });
+  });
+
+  test('an unknown or missing place starts at the usual spot', async ({
+    page,
+  }) => {
+    await page.goto('/#/leviathan/nowhere');
+    await expect.poll(() => room(page)).toBe('leviathan');
+    test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
+    const a = await state(page);
+    await page.goto('/#/leviathan');
+    await page.reload();
+    await expect.poll(() => room(page)).toBe('leviathan');
+    const b = await state(page);
+    expect(dist(a.ghost, b.ghost)).toBeLessThan(0.001);
+    expect(b.shaman.near).toBe(false);
+  });
+
+  test('far from the shaman E opens no book; the fire and the shaman block the walker', async ({
+    page,
+  }) => {
+    await page.goto('/#/leviathan');
+    await expect.poll(() => room(page)).toBe('leviathan');
+    test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
+    await page.keyboard.press('KeyE');
+    await expect.poll(async () => (await state(page)).interacts).toBe(1);
+    expect((await state(page)).book).toBeNull();
+    const s = await state(page);
+    await teleport(page, s.fire);
+    await expect
+      .poll(async () => dist((await state(page)).ghost, s.fire))
+      .toBeGreaterThanOrEqual(s.fire.r);
+  });
+
+  test('"To the game" from the reading website leads to the shaman', async ({
+    page,
+  }) => {
+    await page.goto('/read/shaman/welcome/');
+    await page
+      .locator('.read-nav a', { hasText: 'To the game' })
+      .filter({ visible: true })
+      .click();
+    await expect.poll(() => room(page)).toBe('leviathan');
+    test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
+    const s = await state(page);
+    expect(dist(s.ghost, s.shaman)).toBeLessThan(s.shaman.reach);
   });
 });

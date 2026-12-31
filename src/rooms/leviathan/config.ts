@@ -42,7 +42,28 @@ export const ROCKS: readonly Obstacle[] = [
 /** Radius of a tree crown (the walker only bumps into the trunk, the camera must also avoid the crown). */
 export const CROWN_RADIUS = 1.1;
 
-export const OBSTACLES: readonly Obstacle[] = [...TREES, ...ROCKS];
+/** Campfire and shaman: front left as seen from `START`, in view at the entry. */
+export const FIRE: Obstacle = { ...fromShore(-8.5, 1.2), r: 0.9 };
+export const SHAMAN: Obstacle = { ...fromShore(-6.8, 3.6), r: 0.5 };
+/** How close the walker has to be to talk to the shaman (E opens the book `shaman`). */
+export const SHAMAN_REACH = 2.9;
+export const SHAMAN_BOOK = 'shaman';
+/** Distance in front of the shaman where `/#/leviathan/shaman` puts the walker. */
+export const SHAMAN_STAND = 1.9;
+
+/** Places by URL (`#/leviathan/<place>`): where the walker stands and what it looks at. */
+export const PLACES: Readonly<
+  Record<string, { target: Point; stand: number }>
+> = {
+  shaman: { target: SHAMAN, stand: SHAMAN_STAND },
+};
+
+export const OBSTACLES: readonly Obstacle[] = [
+  ...TREES,
+  ...ROCKS,
+  FIRE,
+  SHAMAN,
+];
 
 /** The hut is not a wall for the walker (its door is the way out), but the camera must not look into it. */
 export const CAMERA_ONLY: readonly Obstacle[] = [

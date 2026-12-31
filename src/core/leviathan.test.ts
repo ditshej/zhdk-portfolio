@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  standBefore,
   BEACH_HALF,
   CHASE,
   FIGURE_RADIUS,
@@ -208,5 +209,26 @@ describe('spots', () => {
       { id: 'close', x: 1, z: 0, reach: 5 },
     ];
     expect(spotNear(near, { x: 0, z: 0 })?.id).toBe('close');
+  });
+});
+
+describe('standBefore', () => {
+  it('stands the given distance away on the side of `from`, looking at the target', () => {
+    const target = { x: 2, z: 3 };
+    const f = standBefore(target, { x: 2, z: 13 }, 1.9);
+    expect(f.x).toBeCloseTo(2);
+    expect(f.z).toBeCloseTo(4.9);
+    // Looking along -z: heading is pi (forward = (sin, cos)).
+    expect(Math.abs(f.heading)).toBeCloseTo(Math.PI);
+  });
+
+  it('looks at the target from any side', () => {
+    const target = { x: -4, z: 1 };
+    const f = standBefore(target, { x: 5, z: -6 }, 2);
+    expect(Math.hypot(f.x - target.x, f.z - target.z)).toBeCloseTo(2);
+    const dx = Math.sin(f.heading);
+    const dz = Math.cos(f.heading);
+    expect(f.x + dx * 2).toBeCloseTo(target.x);
+    expect(f.z + dz * 2).toBeCloseTo(target.z);
   });
 });
