@@ -256,3 +256,13 @@ export function standBefore(
     heading: Math.atan2(-dx, -dz),
   };
 }
+
+/** The entry `name` of `places`, or null; only own entries count (no `constructor`, `__proto__`, ...). */
+export function placeNamed<T>(
+  places: Readonly<Record<string, T>>,
+  name: string | null | undefined,
+): T | null {
+  return name != null && Object.hasOwn(places, name)
+    ? (places[name] ?? null)
+    : null;
+}

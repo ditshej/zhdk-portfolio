@@ -17,6 +17,7 @@ import {
   moodAt,
   spotNear,
   stepChase,
+  placeNamed,
   standBefore,
   stepFigure,
   terrainAt,
@@ -173,7 +174,7 @@ function createLeviathan(): Room {
   return {
     mount(context) {
       ctx = context;
-      const placed = PLACES[context.place ?? ''];
+      const placed = placeNamed(PLACES, context.place);
       // A place by URL (`/#/leviathan/shaman`) puts the walker there, looking at it; others start as usual.
       figure = placed
         ? standBefore(placed.target, START, placed.stand)

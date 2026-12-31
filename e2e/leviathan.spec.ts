@@ -473,19 +473,22 @@ test.describe('campfire, shaman and places by URL', () => {
   test('an unknown or missing place starts at the usual spot', async ({
     page,
   }) => {
-    await page.goto('/#/leviathan/nowhere');
+    await page.goto('/#/leviathan');
     await expect.poll(() => room(page)).toBe('leviathan');
     test.skip(!(await hasWebGL(page)), 'no WebGL in this browser');
-    const a = await state(page);
-    await page.goto('/#/leviathan');
-    await page.reload();
-    await expect.poll(() => room(page)).toBe('leviathan');
     const b = await state(page);
-    expect(dist(a.ghost, b.ghost)).toBeLessThan(0.001);
     expect(b.shaman.near).toBe(false);
+    // Inherited object names must not count as places either.
+    for (const place of ['nowhere', 'constructor', 'toString', '__proto__']) {
+      await page.goto(`/#/leviathan/${place}`);
+      await page.reload();
+      await expect.poll(() => room(page)).toBe('leviathan');
+      const a = await state(page);
+      expect(dist(a.ghost, b.ghost)).toBeLessThan(0.001);
+    }
   });
 
-  test('far from the shaman E opens no book; the fire and the shaman block the walker', async ({
+  test('far from the shaman E opens no book; the fire blocks the walker', async ({
     page,
   }) => {
     await page.goto('/#/leviathan');

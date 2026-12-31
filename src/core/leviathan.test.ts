@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  placeNamed,
   standBefore,
   BEACH_HALF,
   CHASE,
@@ -230,5 +231,23 @@ describe('standBefore', () => {
     const dz = Math.cos(f.heading);
     expect(f.x + dx * 2).toBeCloseTo(target.x);
     expect(f.z + dz * 2).toBeCloseTo(target.z);
+  });
+});
+
+describe('placeNamed', () => {
+  const places = { shaman: 1 };
+  it('finds own entries only', () => {
+    expect(placeNamed(places, 'shaman')).toBe(1);
+    for (const name of [
+      'nowhere',
+      'constructor',
+      'toString',
+      '__proto__',
+      '',
+    ]) {
+      expect(placeNamed(places, name)).toBeNull();
+    }
+    expect(placeNamed(places, undefined)).toBeNull();
+    expect(placeNamed(places, null)).toBeNull();
   });
 });
