@@ -110,6 +110,8 @@ export class Game {
   }
 
   /** Gives rooms access to texts and language changes. Call before the first room is mounted. */
+  private unsubscribeLocale: (() => void) | null = null;
+
   setI18n(i18n: I18n): void {
     this.i18n = i18n;
     this.book?.dispose();
@@ -117,9 +119,11 @@ export class Game {
       books,
       locale: () => i18n.locale,
       text: (key) => i18n.t(key),
+      setLocale: (locale) => i18n.setLocale(locale),
       onClose: () => this.book?.hide(),
     });
-    i18n.subscribe(() => this.book?.refresh());
+    this.unsubscribeLocale?.();
+    this.unsubscribeLocale = i18n.subscribe(() => this.book?.refresh());
   }
 
   /** A book is open: the room gets no input and the keyboard belongs to the book. */
@@ -401,6 +405,7 @@ export class Game {
     this.room?.unmount();
     this.textbox.dispose();
     this.card.dispose();
+    this.unsubscribeLocale?.();
     this.book?.dispose();
     this.veil.remove();
     this.renderer?.dispose();

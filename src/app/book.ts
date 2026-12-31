@@ -9,6 +9,7 @@ export interface BookOptions {
   books: readonly Book[];
   locale(): Locale;
   text(key: TranslationKey): string;
+  setLocale(locale: Locale): void;
   onClose(): void;
 }
 
@@ -22,6 +23,7 @@ export class BookModal {
   private readonly el = document.createElement('div');
   private readonly panel = document.createElement('div');
   private readonly close = document.createElement('button');
+  private readonly langs = new Map<Locale, HTMLButtonElement>();
   private readonly title = document.createElement('h2');
   private readonly body = document.createElement('article');
   private readonly back = document.createElement('button');
@@ -53,7 +55,20 @@ export class BookModal {
     this.title.dataset['testid'] = 'book-title';
     const head = document.createElement('header');
     head.className = 'book-head';
-    head.append(this.title, this.close);
+    const switcher = document.createElement('div');
+    switcher.className = 'book-lang';
+    for (const locale of ['en', 'de'] as const) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'book-lang-btn';
+      button.dataset['testid'] = `book-lang-${locale}`;
+      button.textContent = locale.toUpperCase();
+      button.lang = locale;
+      button.addEventListener('click', () => this.options.setLocale(locale));
+      this.langs.set(locale, button);
+      switcher.append(button);
+    }
+    head.append(this.title, switcher, this.close);
 
     this.body.className = 'page book-body';
     this.body.dataset['testid'] = 'book-page';
@@ -184,6 +199,8 @@ export class BookModal {
     this.body.innerHTML = page.html[locale];
     this.body.setAttribute('lang', locale);
     this.close.setAttribute('aria-label', text('book.close'));
+    for (const [code, button] of this.langs)
+      button.setAttribute('aria-pressed', String(code === locale));
     this.panel.setAttribute('aria-label', page.title[locale]);
     this.back.textContent = text('book.back');
     this.next.textContent = text('book.next');
@@ -219,6 +236,7 @@ export class BookModal {
       case 'Tab': {
         // Focus trap: Tab cycles through the controls inside the book.
         const items = [
+          ...this.langs.values(),
           this.close,
           this.body,
           this.back,

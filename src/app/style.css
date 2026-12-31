@@ -644,8 +644,19 @@ canvas {
   overscroll-behavior: contain;
 }
 
+.book-lang {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.book-lang-btn[aria-pressed='true'] {
+  background: var(--petrol);
+  color: var(--panel);
+}
+
 .book-btn,
-.book-close {
+.book-close,
+.book-lang-btn {
   font: inherit;
   min-width: 2.75rem;
   min-height: 2.75rem;

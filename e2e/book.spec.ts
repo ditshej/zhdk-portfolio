@@ -167,12 +167,14 @@ test('language switch keeps the page; a room switch closes the book', async ({
   await openBook(page);
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('book-title')).toHaveText('Controls');
-  // The menu button lies behind the backdrop, so the click is sent to the element directly.
-  await page.getByTestId('menu-button').dispatchEvent('click');
-  await page.locator('[data-locale="de"]').dispatchEvent('click');
+  await page.getByTestId('book-lang-de').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await expect(page.getByTestId('book-title')).toHaveText('Steuerung');
   expect((await state(page)).book?.page).toBe(2);
+  await expect(page.getByTestId('book-lang-de')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.getByTestId('book-website')).toHaveText(
     'Als Webseite lesen',
   );
