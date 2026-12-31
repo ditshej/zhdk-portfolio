@@ -1,4 +1,4 @@
-import { hashForRoom, roomIdFromHash } from '../core/router';
+import { hashForRoom, placeFromHash, roomIdFromHash } from '../core/router';
 import {
   loadShadows,
   saveShadows,
@@ -103,7 +103,11 @@ const projects = new ProjectsOverlay({
 
 function syncRoomFromHash(): void {
   const previous = game.currentRoom?.id ?? null;
-  const room = game.switchRoom(roomIdFromHash(window.location.hash), previous);
+  const room = game.switchRoom(
+    roomIdFromHash(window.location.hash),
+    previous,
+    placeFromHash(window.location.hash),
+  );
   // Unknown ids are corrected in the URL without adding a history entry.
   if (roomIdFromHash(window.location.hash) !== room.id) {
     history.replaceState(null, '', hashForRoom(room.id));

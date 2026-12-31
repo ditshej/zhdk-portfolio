@@ -59,6 +59,8 @@ export interface RoomContext {
   onLocale(listener: () => void): () => void;
   /** Room the visitor came from (null on a direct load); lets a room place the walker at the door. */
   arrivedFrom: string | null;
+  /** Place named in the URL (`#/<room>/<place>`), or null. A room that knows it puts the walker there; unknown ones are ignored. */
+  place: string | null;
   /** Leaves for another room (changes the URL hash). */
   goTo(roomId: string): void;
   /** Shows the text box at the bottom of the handheld picture with this text, or hides it with null. */

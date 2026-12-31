@@ -240,3 +240,29 @@ export function spotNear<T extends Spot>(
   }
   return best;
 }
+
+/** Where the walker stands to talk to `target`: `distance` away on the side of `from`, looking at it. */
+export function standBefore(
+  target: Point,
+  from: Point,
+  distance: number,
+): Figure {
+  const dx = from.x - target.x;
+  const dz = from.z - target.z;
+  const len = Math.hypot(dx, dz) || 1;
+  return {
+    x: target.x + (dx / len) * distance,
+    z: target.z + (dz / len) * distance,
+    heading: Math.atan2(-dx, -dz),
+  };
+}
+
+/** The entry `name` of `places`, or null; only own entries count (no `constructor`, `__proto__`, ...). */
+export function placeNamed<T>(
+  places: Readonly<Record<string, T>>,
+  name: string | null | undefined,
+): T | null {
+  return name != null && Object.hasOwn(places, name)
+    ? (places[name] ?? null)
+    : null;
+}

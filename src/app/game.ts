@@ -225,7 +225,11 @@ export class Game {
   }
 
   /** Mounts the room with this id; unknown ids lead to the start room. Returns the active room. */
-  switchRoom(id: string | null, from: string | null = null): RoomModule {
+  switchRoom(
+    id: string | null,
+    from: string | null = null,
+    place: string | null = null,
+  ): RoomModule {
     const next = this.registry.resolve(id);
     if (this.roomModule?.id === next.id) return next;
     this.room?.unmount();
@@ -251,6 +255,7 @@ export class Game {
       scene: this.scene,
       clearTarget: () => this.actions.clearTarget(),
       arrivedFrom: from,
+      place,
       goTo: (roomId) => this.onNavigate(roomId),
       setCameraFocus: (p: Point, snap = false) => {
         if (this.pose?.follow) {
