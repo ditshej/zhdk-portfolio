@@ -552,3 +552,145 @@ canvas {
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* Book modal (all rooms). Themes set the variables; block styles come from `read/blocks.css`. */
+.book {
+  --book-gap: 24px;
+  --ink: #1f3a44;
+  --petrol: #2f6f7e;
+  --coral: #f08a7c;
+  --panel: #fffaf2;
+  --book-bg: #f6efe4;
+  --book-border: #2f6f7e;
+  --book-radius: 0.75rem;
+  --book-font: system-ui, sans-serif;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  background: rgba(20, 20, 26, 0.55);
+}
+
+.book[hidden] {
+  display: none;
+}
+
+/* Leviathan: sea and sand, the look of the island room (prototype 4). */
+.book[data-theme='leviathan'] {
+  --ink: #1b3440;
+  --petrol: #2c8a9a;
+  --coral: #ff9f8f;
+  --panel: #fbf3dd;
+  --book-bg: #f3e5c0;
+  --book-border: #2c4650;
+  --book-radius: 1.25rem;
+  --book-font: Georgia, 'Times New Roman', serif;
+}
+
+@media (max-width: 699px) {
+  .book {
+    --book-gap: 8px;
+  }
+}
+
+.book-panel {
+  flex: 1;
+  min-width: 0;
+  margin: var(--book-gap);
+  display: flex;
+  flex-direction: column;
+  border: 3px solid var(--book-border);
+  border-radius: var(--book-radius);
+  background: var(--book-bg);
+  color: var(--ink);
+  font-family: var(--book-font);
+  line-height: 1.6;
+  overflow: hidden;
+}
+
+.book-head,
+.book-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--panel);
+}
+
+.book-head {
+  border-bottom: 2px solid var(--book-border);
+}
+
+.book-foot {
+  flex-wrap: wrap;
+  justify-content: center;
+  border-top: 2px solid var(--book-border);
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.book-title {
+  flex: 1;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.book-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem 1rem 1rem;
+  /* Vertical scrolling stays; horizontal moves are the page swipe. */
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+.book-lang {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.book-lang-btn[aria-pressed='true'] {
+  background: var(--petrol);
+  color: var(--panel);
+}
+
+.book-btn,
+.book-close,
+.book-lang-btn {
+  font: inherit;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  border: 2px solid var(--petrol);
+  border-radius: 0.5rem;
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.book-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.book-website {
+  background: var(--petrol);
+  color: #fff;
+}
+
+.book-count {
+  min-width: 4rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.book-btn:focus-visible,
+.book-close:focus-visible,
+.book-body:focus-visible {
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
+}

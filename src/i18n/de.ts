@@ -146,4 +146,10 @@ export const de: Messages = {
   'read.toGame': 'Ins Spiel',
   'read.language': 'Sprache',
   'read.page': 'Seite',
+  'book.close': 'Buch schliessen',
+  'book.back': 'Zurück',
+  'book.next': 'Weiter',
+  'book.page': 'Seite',
+  'book.website': 'Als Webseite lesen',
+  'room.test-book.title': 'Testraum Buch',
 };

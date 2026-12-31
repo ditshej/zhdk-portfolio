@@ -141,4 +141,10 @@ export const en = {
   'read.toGame': 'To the game',
   'read.language': 'Language',
   'read.page': 'Page',
+  'book.close': 'Close book',
+  'book.back': 'Back',
+  'book.next': 'Next',
+  'book.page': 'Page',
+  'book.website': 'Read as website',
+  'room.test-book.title': 'Test room book',
 };
